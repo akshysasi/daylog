@@ -1,0 +1,14 @@
+Daylog Development Journal
+Date: 14 December 2026
+
+Today’s work
+- Inspected the existing D:\daylog repository and confirmed its README, Git history, and GitHub remote were preserved.
+- Set up the Android Gradle project structure, Kotlin/Compose configuration, Android manifest, and Gradle wrapper.
+- Built the Daylog noir-style home screen with the current date, a daily greeting, journal editor, and routine list.
+- Added Room database entities and DAOs for date-based journal entries, routines, and per-day routine completion.
+- Added a ViewModel to keep database operations out of the Compose screen.
+- Added journal saving and routine creation, completion, and uncompletion.
+- Updated .gitignore to exclude local IDE/SDK settings and generated build files.
+- Verified the debug build succeeded and generated app-debug.apk.
+- Tried the configured API 37 emulator; ADB reported it offline, so an on-device launch check could not be completed.
+- Created local Git commit 985fe25: “Build Daylog v0.1 journal and routine app”. No changes were pushed to GitHub.
