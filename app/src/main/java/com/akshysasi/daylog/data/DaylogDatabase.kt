@@ -1,0 +1,37 @@
+package com.akshysasi.daylog.data
+
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+
+@Entity(tableName = "journal_entries")
+data class JournalEntry(@PrimaryKey val date: String, val text: String, val updatedAt: Long = System.currentTimeMillis())
+
+@Entity(tableName = "routines")
+data class Routine(@PrimaryKey(autoGenerate = true) val id: Long = 0, val title: String, val createdAt: Long = System.currentTimeMillis())
+
+@Entity(tableName = "routine_completions", primaryKeys = ["routineId", "date"])
+data class RoutineCompletion(val routineId: Long, val date: String, val completed: Boolean)
+
+@Dao interface JournalDao {
+    @Query("SELECT * FROM journal_entries WHERE date = :date") fun observe(date: String): Flow<JournalEntry?>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(entry: JournalEntry)
+}
+
+@Dao interface RoutineDao {
+    @Query("SELECT * FROM routines ORDER BY createdAt, id") fun observeAll(): Flow<List<Routine>>
+    @Query("SELECT * FROM routine_completions WHERE date = :date") fun observeCompletions(date: String): Flow<List<RoutineCompletion>>
+    @Insert suspend fun add(routine: Routine)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun setCompletion(completion: RoutineCompletion)
+}
+
+@Database(entities = [JournalEntry::class, Routine::class, RoutineCompletion::class], version = 1, exportSchema = false)
+abstract class DaylogDatabase : RoomDatabase() {
+    abstract fun journalDao(): JournalDao
+    abstract fun routineDao(): RoutineDao
+    companion object {
+        @Volatile private var instance: DaylogDatabase? = null
+        fun get(context: android.content.Context): DaylogDatabase = instance ?: synchronized(this) {
+            instance ?: Room.databaseBuilder(context.applicationContext, DaylogDatabase::class.java, "daylog.db").build().also { instance = it }
+        }
+    }
+}
