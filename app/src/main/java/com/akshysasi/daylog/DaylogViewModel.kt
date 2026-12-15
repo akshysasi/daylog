@@ -3,6 +3,7 @@ package com.akshysasi.daylog
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import com.akshysasi.daylog.data.DaylogDatabase
 import com.akshysasi.daylog.data.JournalEntry
 import com.akshysasi.daylog.data.Routine
@@ -28,6 +29,22 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
         val cleanTitle = title.trim()
         if (cleanTitle.isNotEmpty()) viewModelScope.launch {
             database.routineDao().add(Routine(title = cleanTitle))
+        }
+    }
+
+    fun renameRoutine(routineId: Long, title: String) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isNotEmpty()) viewModelScope.launch {
+            database.routineDao().updateTitle(routineId, cleanTitle)
+        }
+    }
+
+    fun deleteRoutine(routineId: Long) {
+        viewModelScope.launch {
+            database.withTransaction {
+                database.routineDao().deleteCompletionsFor(routineId)
+                database.routineDao().deleteRoutine(routineId)
+            }
         }
     }
 

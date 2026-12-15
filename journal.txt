@@ -12,3 +12,9 @@ Today’s work
 - Verified the debug build succeeded and generated app-debug.apk.
 - Tried the configured API 37 emulator; ADB reported it offline, so an on-device launch check could not be completed.
 - Created local Git commit 985fe25: “Build Daylog v0.1 journal and routine app”. No changes were pushed to GitHub.
+
+15 December 2026 — Day 2
+- Refined the home screen’s noir/minimal design: clearer type hierarchy, consistent spacing, hairline dividers, charcoal panels with silver accents, and a calmer journal editor and routine cards.
+- Added routine editing: tap “Edit” on a routine to rename it inline; blank titles are ignored.
+- Added routine deletion with a confirmation dialog. Deleting a routine removes its row and all of its completion records for every date in a single Room transaction, so no orphan completions remain. The Room schema is unchanged (version 1), so no migration was needed.
+- No build, install, emulator, or device testing was performed today, per plan; testing is deferred to a later session. Nothing was committed or pushed.

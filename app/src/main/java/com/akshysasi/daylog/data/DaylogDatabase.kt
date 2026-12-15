@@ -21,6 +21,9 @@ data class RoutineCompletion(val routineId: Long, val date: String, val complete
     @Query("SELECT * FROM routines ORDER BY createdAt, id") fun observeAll(): Flow<List<Routine>>
     @Query("SELECT * FROM routine_completions WHERE date = :date") fun observeCompletions(date: String): Flow<List<RoutineCompletion>>
     @Insert suspend fun add(routine: Routine)
+    @Query("UPDATE routines SET title = :title WHERE id = :id") suspend fun updateTitle(id: Long, title: String)
+    @Query("DELETE FROM routines WHERE id = :id") suspend fun deleteRoutine(id: Long)
+    @Query("DELETE FROM routine_completions WHERE routineId = :routineId") suspend fun deleteCompletionsFor(routineId: Long)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun setCompletion(completion: RoutineCompletion)
 }
 
