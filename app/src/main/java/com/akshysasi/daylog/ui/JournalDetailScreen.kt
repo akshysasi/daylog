@@ -42,10 +42,12 @@ import com.akshysasi.daylog.DaylogViewModel
 import kotlinx.coroutines.delay
 
 @Composable
-fun JournalDetailScreen(viewModel: DaylogViewModel, date: String, onBack: () -> Unit) {
+fun JournalDetailScreen(viewModel: DaylogViewModel, date: String, onBack: () -> Unit, createIfMissing: Boolean = false) {
+    val colors = daylogColors()
     val entry by viewModel.journalFor(date).collectAsState(initial = null)
     var editing by remember(date) { mutableStateOf(false) }
     var editedText by remember(date) { mutableStateOf("") }
+    var editedMoodName by remember(date) { mutableStateOf<String?>(null) }
     var showDeleteConfirmation by remember(date) { mutableStateOf(false) }
     var loadSettled by remember(date) { mutableStateOf(false) }
 
@@ -56,52 +58,99 @@ fun JournalDetailScreen(viewModel: DaylogViewModel, date: String, onBack: () -> 
         Spacer(Modifier.height(24.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { if (editing) editing = false else onBack() }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Silver)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.accent)
             }
-            Text("All entries", color = Silver, fontSize = 14.sp)
+            Text("All entries", color = colors.accent, fontSize = 14.sp)
         }
         Spacer(Modifier.height(8.dp))
 
         val current = entry
         when {
             current == null && !loadSettled -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Silver)
+                CircularProgressIndicator(color = colors.accent)
             }
-            current == null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text("This entry could not be found.", color = Muted, fontSize = 15.sp)
-            }
-            editing -> {
-                Text(formatJournalHeading(date), color = Silver, fontSize = 12.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+            current == null && createIfMissing -> {
+                Text(formatJournalHeading(date), color = colors.accent, fontSize = 12.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                parseJournalDate(date)?.let { full ->
+                    Text(formatFullDate(full), color = colors.muted, fontSize = 14.sp)
+                }
                 Spacer(Modifier.height(16.dp))
                 OutlinedTextField(
                     value = editedText,
                     onValueChange = { editedText = it },
                     modifier = Modifier.fillMaxWidth().weight(1f),
-                    placeholder = { Text("What is on your mind today?", color = Muted) },
+                    placeholder = { Text("What is on your mind today?", color = colors.muted) },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = daylogFieldColors()
+                )
+                Spacer(Modifier.height(14.dp))
+                Text("MOOD · OPTIONAL", color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Spacer(Modifier.height(8.dp))
+                MoodPicker(
+                    selected = com.akshysasi.daylog.data.Mood.fromName(editedMoodName),
+                    onSelected = { editedMoodName = it?.name }
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    PrimaryButton(
+                        text = "Save entry",
+                        onClick = {
+                            viewModel.saveJournal(date, editedText, com.akshysasi.daylog.data.Mood.fromName(editedMoodName))
+                            editedText = ""
+                            editedMoodName = null
+                        },
+                        enabled = editedText.isNotBlank()
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+            current == null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text("This entry could not be found.", color = colors.muted, fontSize = 15.sp)
+            }
+            editing -> {
+                Text(formatJournalHeading(date), color = colors.accent, fontSize = 12.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(14.dp))
+                Text("MOOD · OPTIONAL", color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Spacer(Modifier.height(8.dp))
+                MoodPicker(
+                    selected = com.akshysasi.daylog.data.Mood.fromName(editedMoodName),
+                    onSelected = { editedMoodName = it?.name }
+                )
+                Spacer(Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = editedText,
+                    onValueChange = { editedText = it },
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    placeholder = { Text("What is on your mind today?", color = colors.muted) },
                     shape = RoundedCornerShape(18.dp),
                     colors = daylogFieldColors()
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { editing = false }) { Text("Cancel", color = Muted) }
+                    TextButton(onClick = { editing = false }) { Text("Cancel", color = colors.muted) }
                     TextButton(
                         onClick = {
                             if (editedText.isNotBlank()) {
-                                viewModel.saveJournal(date, editedText)
+                                viewModel.saveJournal(date, editedText, com.akshysasi.daylog.data.Mood.fromName(editedMoodName))
                                 editing = false
                             }
                         },
                         enabled = editedText.isNotBlank()
-                    ) { Text("Save changes", color = if (editedText.isNotBlank()) Silver else Muted) }
+                    ) { Text("Save changes", color = if (editedText.isNotBlank()) colors.accent else colors.muted) }
                 }
                 Spacer(Modifier.height(16.dp))
             }
             else -> {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    Text(formatJournalHeading(date), color = Silver, fontSize = 12.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                    Text(formatJournalHeading(date), color = colors.accent, fontSize = 12.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     parseJournalDate(date)?.let { full ->
-                        Text(formatFullDate(full), color = Muted, fontSize = 14.sp)
+                        Text(formatFullDate(full), color = colors.muted, fontSize = 14.sp)
+                    }
+                    if (current.mood != null) {
+                        Spacer(Modifier.height(10.dp))
+                        MoodMarker(current.mood)
                     }
                     Spacer(Modifier.height(24.dp))
                     SelectionContainer {
@@ -109,11 +158,11 @@ fun JournalDetailScreen(viewModel: DaylogViewModel, date: String, onBack: () -> 
                     }
                     Spacer(Modifier.height(32.dp))
                 }
-                HorizontalDivider(color = Hairline)
+                HorizontalDivider(color = colors.border)
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { editedText = current.text; editing = true }) { Text("Edit", color = Silver) }
-                    TextButton(onClick = { showDeleteConfirmation = true }) { Text("Delete", color = Danger) }
+                    TextButton(onClick = { editedText = current.text; editedMoodName = current.mood; editing = true }) { Text("Edit", color = colors.accent) }
+                    TextButton(onClick = { showDeleteConfirmation = true }) { Text("Delete", color = colors.danger) }
                 }
                 Spacer(Modifier.height(12.dp))
             }
@@ -123,17 +172,17 @@ fun JournalDetailScreen(viewModel: DaylogViewModel, date: String, onBack: () -> 
     if (showDeleteConfirmation) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirmation = false },
-            containerColor = Panel,
+            containerColor = colors.surface,
             shape = RoundedCornerShape(20.dp),
             title = { Text("Delete entry?", color = Color.White) },
-            text = { Text("This journal entry from ${formatJournalHeading(date)} will be permanently removed from this device.", color = Muted) },
+            text = { Text("This journal entry from ${formatJournalHeading(date)} will be permanently removed from this device.", color = colors.muted) },
             confirmButton = {
                 TextButton(onClick = { showDeleteConfirmation = false; viewModel.deleteJournal(date); onBack() }) {
-                    Text("Delete", color = Danger)
+                    Text("Delete", color = colors.danger)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirmation = false }) { Text("Cancel", color = Silver) }
+                TextButton(onClick = { showDeleteConfirmation = false }) { Text("Cancel", color = colors.accent) }
             }
         )
     }

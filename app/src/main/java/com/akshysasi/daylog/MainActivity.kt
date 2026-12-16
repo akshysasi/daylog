@@ -16,6 +16,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,19 +32,20 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.akshysasi.daylog.ui.DaylogTheme
+import com.akshysasi.daylog.ui.DaylogThemeChoice
 import com.akshysasi.daylog.ui.HomeScreen
-import com.akshysasi.daylog.ui.Ink
 import com.akshysasi.daylog.ui.InsightsScreen
 import com.akshysasi.daylog.ui.JournalDetailScreen
 import com.akshysasi.daylog.ui.JournalScreen
-import com.akshysasi.daylog.ui.Muted
-import com.akshysasi.daylog.ui.Panel
-import com.akshysasi.daylog.ui.Silver
+import com.akshysasi.daylog.ui.LocalDaylogColors
+import com.akshysasi.daylog.ui.SettingsScreen
 
 private const val ROUTE_HOME = "home"
 private const val ROUTE_JOURNAL = "journal"
 private const val ROUTE_JOURNAL_DETAIL = "journal/{date}"
+private const val ROUTE_JOURNAL_WRITE = "journal/{date}/write"
 private const val ROUTE_INSIGHTS = "insights"
+private const val ROUTE_SETTINGS = "settings"
 private const val ARG_DATE = "date"
 
 private data class TopLevelDestination(val route: String, val label: String, val icon: ImageVector)
@@ -69,13 +71,16 @@ private fun DaylogApp(viewModel: DaylogViewModel) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     val showBottomBar = currentRoute in topLevelDestinations.map { it.route }
+    val settings by viewModel.settings.collectAsState()
+    val themeChoice = DaylogThemeChoice.fromName(settings.themeName)
 
-    DaylogTheme {
+    DaylogTheme(themeChoice) {
+        val colors = LocalDaylogColors.current
         Scaffold(
-            containerColor = Ink,
+            containerColor = colors.background,
             bottomBar = {
                 if (showBottomBar) {
-                    NavigationBar(containerColor = Panel) {
+                    NavigationBar(containerColor = colors.surface) {
                         topLevelDestinations.forEach { destination ->
                             val selected = currentRoute == destination.route ||
                                 (destination.route == ROUTE_JOURNAL && currentRoute == ROUTE_JOURNAL_DETAIL)
@@ -85,11 +90,11 @@ private fun DaylogApp(viewModel: DaylogViewModel) {
                                 icon = { Icon(destination.icon, contentDescription = destination.label) },
                                 label = { Text(destination.label) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Ink,
+                                    selectedIconColor = colors.background,
                                     selectedTextColor = Color.White,
-                                    indicatorColor = Silver,
-                                    unselectedIconColor = Muted,
-                                    unselectedTextColor = Muted
+                                    indicatorColor = colors.accent,
+                                    unselectedIconColor = colors.muted,
+                                    unselectedTextColor = colors.muted
                                 )
                             )
                         }
@@ -102,12 +107,16 @@ private fun DaylogApp(viewModel: DaylogViewModel) {
                 startDestination = ROUTE_HOME,
                 modifier = Modifier.padding(innerPadding)
             ) {
-                composable(ROUTE_HOME) { HomeScreen(viewModel) }
+                composable(ROUTE_HOME) {
+                    HomeScreen(viewModel, onOpenSettings = { navController.navigate(ROUTE_SETTINGS) })
+                }
+                composable(ROUTE_SETTINGS) { SettingsScreen(viewModel) }
                 composable(ROUTE_JOURNAL) {
                     JournalScreen(
                         viewModel = viewModel,
                         onOpenEntry = { date -> navController.navigate("$ROUTE_JOURNAL/$date") },
-                        onWriteFirstEntry = { navController.navigateToTopLevel(ROUTE_HOME) }
+                        onWriteFirstEntry = { navController.navigateToTopLevel(ROUTE_HOME) },
+                        onWriteEntryForDate = { date -> navController.navigate("$ROUTE_JOURNAL/$date/write") }
                     )
                 }
                 composable(
@@ -117,6 +126,20 @@ private fun DaylogApp(viewModel: DaylogViewModel) {
                     val date = backStackEntry.arguments?.getString(ARG_DATE)
                     if (date != null) {
                         JournalDetailScreen(viewModel = viewModel, date = date, onBack = { navController.popBackStack() })
+                    }
+                }
+                composable(
+                    ROUTE_JOURNAL_WRITE,
+                    arguments = listOf(navArgument(ARG_DATE) { type = NavType.StringType })
+                ) { backStackEntry: NavBackStackEntry ->
+                    val date = backStackEntry.arguments?.getString(ARG_DATE)
+                    if (date != null) {
+                        JournalDetailScreen(
+                            viewModel = viewModel,
+                            date = date,
+                            onBack = { navController.popBackStack() },
+                            createIfMissing = true
+                        )
                     }
                 }
                 composable(ROUTE_INSIGHTS) { InsightsScreen(viewModel) }

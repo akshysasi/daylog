@@ -3,9 +3,7 @@ package com.akshysasi.daylog.ui
 import com.akshysasi.daylog.data.JournalEntry
 import com.akshysasi.daylog.data.Routine
 import com.akshysasi.daylog.data.RoutineCompletion
-import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.temporal.TemporalAdjusters
 import kotlin.math.roundToInt
 
 data class InsightsStats(
@@ -32,7 +30,7 @@ object InsightsCalculator {
         today: LocalDate
     ): InsightsStats {
         val parsedDates = entries.mapNotNull { parseJournalDate(it.date) }
-        val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val weekStart = mondayOfWeek(today)
         val weekEnd = weekStart.plusDays(6)
         val entriesThisWeek = parsedDates.count { !it.isBefore(weekStart) && !it.isAfter(weekEnd) }
         val entriesThisMonth = parsedDates.count { it.year == today.year && it.month == today.month }

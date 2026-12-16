@@ -1,10 +1,17 @@
 package com.akshysasi.daylog.data
 
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "journal_entries")
-data class JournalEntry(@PrimaryKey val date: String, val text: String, val updatedAt: Long = System.currentTimeMillis())
+data class JournalEntry(
+    @PrimaryKey val date: String,
+    val text: String,
+    val updatedAt: Long = System.currentTimeMillis(),
+    val mood: String? = null
+)
 
 @Entity(tableName = "routines")
 data class Routine(@PrimaryKey(autoGenerate = true) val id: Long = 0, val title: String, val createdAt: Long = System.currentTimeMillis())
@@ -27,16 +34,27 @@ data class RoutineCompletion(val routineId: Long, val date: String, val complete
     @Query("DELETE FROM routines WHERE id = :id") suspend fun deleteRoutine(id: Long)
     @Query("DELETE FROM routine_completions WHERE routineId = :routineId") suspend fun deleteCompletionsFor(routineId: Long)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun setCompletion(completion: RoutineCompletion)
+    @Query("SELECT * FROM routine_completions") fun observeAllCompletions(): Flow<List<RoutineCompletion>>
 }
 
-@Database(entities = [JournalEntry::class, Routine::class, RoutineCompletion::class], version = 1, exportSchema = false)
+private val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // v0.3: optional mood on journal entries. Nullable column, so every
+        // existing row stays valid with a null mood. No data is rewritten.
+        db.execSQL("ALTER TABLE journal_entries ADD COLUMN mood TEXT")
+    }
+}
+
+@Database(entities = [JournalEntry::class, Routine::class, RoutineCompletion::class], version = 2, exportSchema = false)
 abstract class DaylogDatabase : RoomDatabase() {
     abstract fun journalDao(): JournalDao
     abstract fun routineDao(): RoutineDao
     companion object {
         @Volatile private var instance: DaylogDatabase? = null
         fun get(context: android.content.Context): DaylogDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(context.applicationContext, DaylogDatabase::class.java, "daylog.db").build().also { instance = it }
+            instance ?: Room.databaseBuilder(context.applicationContext, DaylogDatabase::class.java, "daylog.db")
+                .addMigrations(MIGRATION_1_2)
+                .build().also { instance = it }
         }
     }
 }

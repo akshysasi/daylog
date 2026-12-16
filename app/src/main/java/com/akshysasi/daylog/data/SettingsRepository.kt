@@ -1,0 +1,84 @@
+package com.akshysasi.daylog.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import java.io.IOException
+
+/** Persisted user settings shown on the Settings screen. Pure data, defaults are Noir + reminders off. */
+data class DaylogSettings(
+    val themeName: String = DEFAULT_THEME,
+    val journalReminderEnabled: Boolean = false,
+    val journalReminderHour: Int = DEFAULT_JOURNAL_HOUR,
+    val journalReminderMinute: Int = DEFAULT_JOURNAL_MINUTE,
+    val routineReminderEnabled: Boolean = false,
+    val routineReminderHour: Int = DEFAULT_ROUTINE_HOUR,
+    val routineReminderMinute: Int = DEFAULT_ROUTINE_MINUTE
+) {
+    companion object {
+        const val DEFAULT_THEME = "NOIR"
+        const val DEFAULT_JOURNAL_HOUR = 20
+        const val DEFAULT_JOURNAL_MINUTE = 0
+        const val DEFAULT_ROUTINE_HOUR = 18
+        const val DEFAULT_ROUTINE_MINUTE = 0
+        val DEFAULT = DaylogSettings()
+    }
+}
+
+private val Context.daylogDataStore: DataStore<Preferences> by preferencesDataStore(name = "daylog_settings")
+
+class SettingsRepository(context: Context) {
+    private val dataStore = context.applicationContext.daylogDataStore
+
+    val settings: Flow<DaylogSettings> = dataStore.data
+        .catch { error -> if (error is IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw error }
+        .map { prefs ->
+            DaylogSettings(
+                themeName = prefs[KEY_THEME] ?: DaylogSettings.DEFAULT_THEME,
+                journalReminderEnabled = prefs[KEY_JOURNAL_ENABLED] ?: false,
+                journalReminderHour = (prefs[KEY_JOURNAL_HOUR] ?: DaylogSettings.DEFAULT_JOURNAL_HOUR).coerceIn(0, 23),
+                journalReminderMinute = (prefs[KEY_JOURNAL_MINUTE] ?: DaylogSettings.DEFAULT_JOURNAL_MINUTE).coerceIn(0, 59),
+                routineReminderEnabled = prefs[KEY_ROUTINE_ENABLED] ?: false,
+                routineReminderHour = (prefs[KEY_ROUTINE_HOUR] ?: DaylogSettings.DEFAULT_ROUTINE_HOUR).coerceIn(0, 23),
+                routineReminderMinute = (prefs[KEY_ROUTINE_MINUTE] ?: DaylogSettings.DEFAULT_ROUTINE_MINUTE).coerceIn(0, 59)
+            )
+        }
+
+    suspend fun setThemeName(themeName: String) {
+        dataStore.edit { it[KEY_THEME] = themeName }
+    }
+
+    suspend fun setJournalReminder(enabled: Boolean, hour: Int, minute: Int) {
+        dataStore.edit {
+            it[KEY_JOURNAL_ENABLED] = enabled
+            it[KEY_JOURNAL_HOUR] = hour.coerceIn(0, 23)
+            it[KEY_JOURNAL_MINUTE] = minute.coerceIn(0, 59)
+        }
+    }
+
+    suspend fun setRoutineReminder(enabled: Boolean, hour: Int, minute: Int) {
+        dataStore.edit {
+            it[KEY_ROUTINE_ENABLED] = enabled
+            it[KEY_ROUTINE_HOUR] = hour.coerceIn(0, 23)
+            it[KEY_ROUTINE_MINUTE] = minute.coerceIn(0, 59)
+        }
+    }
+
+    private companion object {
+        val KEY_THEME = stringPreferencesKey("theme_name")
+        val KEY_JOURNAL_ENABLED = booleanPreferencesKey("journal_reminder_enabled")
+        val KEY_JOURNAL_HOUR = intPreferencesKey("journal_reminder_hour")
+        val KEY_JOURNAL_MINUTE = intPreferencesKey("journal_reminder_minute")
+        val KEY_ROUTINE_ENABLED = booleanPreferencesKey("routine_reminder_enabled")
+        val KEY_ROUTINE_HOUR = intPreferencesKey("routine_reminder_hour")
+        val KEY_ROUTINE_MINUTE = intPreferencesKey("routine_reminder_minute")
+    }
+}

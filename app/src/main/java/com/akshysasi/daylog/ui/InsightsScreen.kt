@@ -34,10 +34,11 @@ import java.util.Locale
 // journal frequency and streaks can be added below without restructuring.
 @Composable
 fun InsightsScreen(viewModel: DaylogViewModel) {
+    val colors = daylogColors()
     val today = remember { LocalDate.now() }
     val entries by viewModel.journalHistory().collectAsState(initial = null)
     val routines by viewModel.routines().collectAsState(initial = null)
-    val completions by viewModel.completionsFor(today.toString()).collectAsState(initial = null)
+    val completions by viewModel.allCompletions().collectAsState(initial = null)
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -45,12 +46,12 @@ fun InsightsScreen(viewModel: DaylogViewModel) {
     ) {
         Text("Insights", color = Color.White, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Light)
         Spacer(Modifier.height(8.dp))
-        Text("A quiet look at your consistency.", color = Muted, fontSize = 15.sp, lineHeight = 22.sp)
+        Text("A quiet look at your consistency.", color = colors.muted, fontSize = 15.sp, lineHeight = 22.sp)
         Spacer(Modifier.height(32.dp))
 
         if (entries == null || routines == null || completions == null) {
             Box(Modifier.fillMaxWidth().padding(vertical = 64.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Silver)
+                CircularProgressIndicator(color = colors.accent)
             }
             return@Column
         }
@@ -91,7 +92,7 @@ fun InsightsScreen(viewModel: DaylogViewModel) {
         }
 
         Spacer(Modifier.height(36.dp))
-        HorizontalDivider(color = Hairline)
+        HorizontalDivider(color = colors.border)
         Spacer(Modifier.height(24.dp))
         SectionLabel("TODAY’S ROUTINES")
         Spacer(Modifier.height(12.dp))
@@ -107,7 +108,7 @@ fun InsightsScreen(viewModel: DaylogViewModel) {
                     )
                     Text(
                         if (stats.totalRoutines == 0) "No routines yet" else "routines completed today",
-                        color = Muted,
+                        color = colors.muted,
                         fontSize = 13.sp,
                         lineHeight = 18.sp
                     )
@@ -117,19 +118,69 @@ fun InsightsScreen(viewModel: DaylogViewModel) {
             LinearProgressIndicator(
                 progress = { stats.completionPercentToday / 100f },
                 modifier = Modifier.fillMaxWidth().height(6.dp),
-                color = Silver,
-                trackColor = Hairline
+                color = colors.accent,
+                trackColor = colors.border
             )
             Spacer(Modifier.height(18.dp))
-            HorizontalDivider(color = Hairline)
+            HorizontalDivider(color = colors.border)
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Total routines", color = Muted, fontSize = 14.sp)
+                Text("Total routines", color = colors.muted, fontSize = 14.sp)
                 Text(stats.totalRoutines.toString(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
+        val weekly = remember(entries, routines, completions, today) {
+            WeeklyInsightsCalculator.calculate(entries!!, routines!!, completions!!, today)
+        }
+        val todayIndex = weekDayIndex(today)
+
+        Spacer(Modifier.height(36.dp))
+        HorizontalDivider(color = colors.border)
+        Spacer(Modifier.height(24.dp))
+        SectionLabel("THIS WEEK")
+        Spacer(Modifier.height(12.dp))
+        NoirCard(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("Journal activity", color = Color.White, fontSize = 16.sp)
+                    Text(
+                        "${weekly.journalEntriesThisWeek} entries · ${weekly.moodDaysThisWeek} mood days",
+                        color = colors.muted, fontSize = 13.sp
+                    )
+                }
+                Text(weekly.journalEntriesThisWeek.toString(), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Light)
+            }
+            Spacer(Modifier.height(20.dp))
+            WeekBars(values = weekly.journalActivityByDay, maxValue = 1, todayIndex = todayIndex)
+        }
+        Spacer(Modifier.height(10.dp))
+        NoirCard(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("Routine completion", color = Color.White, fontSize = 16.sp)
+                    Text(
+                        "${weekly.totalRoutineCompletionsThisWeek} completions this week",
+                        color = colors.muted, fontSize = 13.sp
+                    )
+                }
+                Text("${weekly.overallRoutinePercentThisWeek}%", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Light)
+            }
+            Spacer(Modifier.height(20.dp))
+            WeekBars(values = weekly.routinePercentByDay, maxValue = 100, todayIndex = todayIndex)
+            Spacer(Modifier.height(18.dp))
+            HorizontalDivider(color = colors.border)
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Best routine this week", color = colors.muted, fontSize = 14.sp)
+                Text(
+                    weekly.bestRoutineThisWeek?.let { "${it.title} · ${it.completedCount}" } ?: "—",
+                    color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
         Spacer(Modifier.height(32.dp))
-        Text("A quiet moment, kept for you.", color = Faint, fontSize = 12.sp, modifier = Modifier.padding(bottom = 16.dp))
+        Text("A quiet moment, kept for you.", color = colors.faint, fontSize = 12.sp, modifier = Modifier.padding(bottom = 16.dp))
     }
 }
 
@@ -140,6 +191,7 @@ private fun StatCard(
     modifier: Modifier = Modifier,
     valueFontSize: androidx.compose.ui.unit.TextUnit = 30.sp
 ) {
+    val colors = daylogColors()
     NoirCard(modifier) {
         SectionLabel(label)
         Spacer(Modifier.height(12.dp))
