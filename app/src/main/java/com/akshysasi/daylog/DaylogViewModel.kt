@@ -15,6 +15,11 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
     private val database = DaylogDatabase.get(application)
 
     fun journalFor(date: String): Flow<JournalEntry?> = database.journalDao().observe(date)
+    fun journalHistory(): Flow<List<JournalEntry>> = database.journalDao().observeAll()
+
+    fun deleteJournal(date: String) {
+        viewModelScope.launch { database.journalDao().delete(date) }
+    }
     fun routines(): Flow<List<Routine>> = database.routineDao().observeAll()
     fun completionsFor(date: String): Flow<List<RoutineCompletion>> = database.routineDao().observeCompletions(date)
 

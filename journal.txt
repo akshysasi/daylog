@@ -20,3 +20,11 @@ Today’s work
 - Deleting a routine also removes its completion history in a Room transaction, preventing orphan records.
 - No database migration or new libraries were needed.
 - No build, install, emulator launch, or device testing was performed.
+
+16 December 2026 — Daylog v0.2
+- Added bottom navigation (Home, Journal, Insights) using Jetpack Navigation Compose with a shared ViewModel, preserving the Noir theme.
+- Split the single home screen into reusable screens under ui/: HomeScreen, JournalScreen, JournalDetailScreen, InsightsScreen, Theme, and Components.
+- Journal screen lists all entries newest-first from Room with date headings and short previews; tapping an entry opens its full text with Edit (saved to the same date record, no duplicates) and Delete (with confirmation).
+- Insights screen shows real database statistics: total entries, entries this week (Mon-Sun) and this month, most recent entry date, total routines, routines completed today, and today's completion percentage with a progress bar. Added unit tests for the statistics calculator.
+- Room schema is unchanged (version 1); only new DAO queries were added for history and delete.
+- Verification: assembleDebug succeeded (app-debug.apk, version 0.2); 5 new InsightsCalculator unit tests passed. On the API 37 emulator the app installed and launched, Home rendered with bottom navigation, and the Journal tab showed its empty state; deeper tap-through was blocked by recurrent emulator System UI/Launcher ANR dialogs that ignore injected taps, so those flows still need a manual pass on a real device.

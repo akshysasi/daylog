@@ -14,7 +14,9 @@ data class RoutineCompletion(val routineId: Long, val date: String, val complete
 
 @Dao interface JournalDao {
     @Query("SELECT * FROM journal_entries WHERE date = :date") fun observe(date: String): Flow<JournalEntry?>
+    @Query("SELECT * FROM journal_entries ORDER BY date DESC") fun observeAll(): Flow<List<JournalEntry>>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(entry: JournalEntry)
+    @Query("DELETE FROM journal_entries WHERE date = :date") suspend fun delete(date: String)
 }
 
 @Dao interface RoutineDao {
