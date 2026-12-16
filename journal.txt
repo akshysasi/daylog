@@ -21,18 +21,22 @@ Today’s work
 - No database migration or new libraries were needed.
 - No build, install, emulator launch, or device testing was performed.
 
-16 December 2026 — Daylog v0.2
+# Daylog Development Changelog
+
+## 16 December 2026 — Daylog v0.2
+
 - Added bottom navigation (Home, Journal, Insights) using Jetpack Navigation Compose with a shared ViewModel, preserving the Noir theme.
 - Split the single home screen into reusable screens under ui/: HomeScreen, JournalScreen, JournalDetailScreen, InsightsScreen, Theme, and Components.
-- Journal screen lists all entries newest-first from Room with date headings and short previews; tapping an entry opens its full text with Edit (saved to the same date record, no duplicates) and Delete (with confirmation).
-- Insights screen shows real database statistics: total entries, entries this week (Mon-Sun) and this month, most recent entry date, total routines, routines completed today, and today's completion percentage with a progress bar. Added unit tests for the statistics calculator.
-- Room schema is unchanged (version 1); only new DAO queries were added for history and delete.
-- Verification: assembleDebug succeeded (app-debug.apk, version 0.2); 5 new InsightsCalculator unit tests passed. On the API 37 emulator the app installed and launched, Home rendered with bottom navigation, and the Journal tab showed its empty state; deeper tap-through was blocked by recurrent emulator System UI/Launcher ANR dialogs that ignore injected taps, so those flows still need a manual pass on a real device.
+- Journal screen lists all entries newest-first from Room with date headings and short previews. Tapping an entry opens its full text with Edit (saved to the same date record, no duplicates) and Delete (with confirmation).
+- Insights screen shows real database statistics: total entries, entries this week (Mon–Sun) and this month, most recent entry date, total routines, routines completed today, and today's completion percentage with a progress bar. Added unit tests for the statistics calculator.
+- Room schema unchanged (version 1); only new DAO queries were added for history and delete.
+- Verification: assembleDebug succeeded (app-debug.apk, version 0.2); 5 InsightsCalculator unit tests passed. On the API 37 emulator, the app installed and launched, Home rendered with bottom navigation, and the Journal tab showed its empty state. Deeper testing was blocked by recurring emulator System UI/Launcher ANR dialogs, so those flows required manual testing on a physical device.
 
-17 December 2026 — Daylog v0.3
-- Journal now has a Calendar/History toggle: monthly calendar (Monday-first, leap years via java.time) with silver entry dots and today highlighting; tapping an existing entry opens it, tapping an empty date offers to write one for that date; History keeps the existing preview list. History cards and the detail screen show the entry mood when set.
-- Optional mood (Great/Good/Okay/Low/Difficult) stored as a nullable column on journal_entries via Room migration 1->2 (ALTER TABLE ... ADD COLUMN mood TEXT); existing entries keep a null mood. Mood can be picked on Home and in entry editing/creation without blocking saves.
-- Routine streaks reuse the existing date-keyed completion history: current streak (today, or yesterday if today is not yet done), longest streak, and total completed days - shown compactly on Home cards and in full in the routine editor.
-- Insights gained a This Week section (Mon-Sun): journal bar chart, mood days, routine daily percentages bar chart, weekly completions, overall weekly percentage, and best routine, all from Room data via a pure calculator.
-- Personalization: Settings screen (gear on Home) with four dark themes (Noir default, Midnight Blue, Forest, Warm) persisted in DataStore Preferences and applied app-wide through centralized palettes; optional journal/routine daily reminders scheduled with WorkManager (battery-friendly, inexact, no exact-alarm permission; POST_NOTIFICATIONS requested only when enabling).
-- Verification: testDebugUnitTest + assembleDebug succeeded - 32 unit tests pass (calendar, mood, streaks, weekly insights incl. month/year boundaries, settings defaults, reminder timing). Migration SQL matches Room's generated v2 schema and preserves rows with null mood. On the API 37 emulator v0.3 installed over v0.2 and the activity resumed without a crash, but recurrent emulator System UI ANR dialogs again blocked visual tap-through, so the new screens still need a manual pass on a real device.
+## 16 December 2026 — Daylog v0.3
+
+- Journal now has a Calendar/History toggle: monthly calendar (Monday-first, leap years via java.time) with silver entry dots and today highlighting. Tapping an existing entry opens it; tapping an empty date offers to write one for that date. History retains the existing preview list. History cards and the detail screen show the entry mood when set.
+- Optional mood (Great/Good/Okay/Low/Difficult) stored as a nullable column on journal_entries via Room migration 1→2 (ALTER TABLE ... ADD COLUMN mood TEXT). Existing entries keep a null mood. Mood can be selected on Home and in entry editing/creation without blocking saves.
+- Routine streaks reuse the existing date-keyed completion history: current streak (today, or yesterday if today is not yet done), longest streak, and total completed days. Shown on Home cards and in the routine editor.
+- Insights gained a This Week section (Mon–Sun): journal bar chart, mood days, routine daily percentage chart, weekly completions, overall weekly percentage, and best routine, all from Room data via a pure calculator.
+- Personalization: Settings screen with four dark themes (Noir default, Midnight Blue, Forest, Warm), persisted in DataStore Preferences and applied app-wide through centralized palettes. Optional journal/routine daily reminders use WorkManager (battery-friendly, inexact, no exact-alarm permission; POST_NOTIFICATIONS requested only when enabling).
+- Verification: testDebugUnitTest and assembleDebug succeeded — 32 unit tests passed (calendar, mood, streaks, weekly insights including month/year boundaries, settings defaults, reminder timing). Migration SQL matches Room's generated v2 schema and preserves existing rows with null mood. On the API 37 emulator, v0.3 installed over v0.2 and the activity resumed without crashing, but recurring System UI ANR dialogs prevented visual tap-through. New screens still required manual testing on a physical device.
