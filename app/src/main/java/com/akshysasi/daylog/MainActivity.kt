@@ -31,12 +31,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.akshysasi.daylog.ui.DataManagementScreen
 import com.akshysasi.daylog.ui.DaylogTheme
 import com.akshysasi.daylog.ui.DaylogThemeChoice
 import com.akshysasi.daylog.ui.HomeScreen
 import com.akshysasi.daylog.ui.InsightsScreen
 import com.akshysasi.daylog.ui.JournalDetailScreen
 import com.akshysasi.daylog.ui.JournalScreen
+import com.akshysasi.daylog.ui.JournalSearchScreen
 import com.akshysasi.daylog.ui.LocalDaylogColors
 import com.akshysasi.daylog.ui.SettingsScreen
 
@@ -46,6 +48,8 @@ private const val ROUTE_JOURNAL_DETAIL = "journal/{date}"
 private const val ROUTE_JOURNAL_WRITE = "journal/{date}/write"
 private const val ROUTE_INSIGHTS = "insights"
 private const val ROUTE_SETTINGS = "settings"
+private const val ROUTE_SEARCH = "search"
+private const val ROUTE_DATA = "settings/data"
 private const val ARG_DATE = "date"
 
 private data class TopLevelDestination(val route: String, val label: String, val icon: ImageVector)
@@ -110,13 +114,26 @@ private fun DaylogApp(viewModel: DaylogViewModel) {
                 composable(ROUTE_HOME) {
                     HomeScreen(viewModel, onOpenSettings = { navController.navigate(ROUTE_SETTINGS) })
                 }
-                composable(ROUTE_SETTINGS) { SettingsScreen(viewModel) }
+                composable(ROUTE_SETTINGS) {
+                    SettingsScreen(viewModel, onOpenDataManagement = { navController.navigate(ROUTE_DATA) })
+                }
+                composable(ROUTE_DATA) {
+                    DataManagementScreen(viewModel, onBack = { navController.popBackStack() })
+                }
+                composable(ROUTE_SEARCH) {
+                    JournalSearchScreen(
+                        viewModel = viewModel,
+                        onOpenEntry = { date -> navController.navigate("$ROUTE_JOURNAL/$date") },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
                 composable(ROUTE_JOURNAL) {
                     JournalScreen(
                         viewModel = viewModel,
                         onOpenEntry = { date -> navController.navigate("$ROUTE_JOURNAL/$date") },
                         onWriteFirstEntry = { navController.navigateToTopLevel(ROUTE_HOME) },
-                        onWriteEntryForDate = { date -> navController.navigate("$ROUTE_JOURNAL/$date/write") }
+                        onWriteEntryForDate = { date -> navController.navigate("$ROUTE_JOURNAL/$date/write") },
+                        onOpenSearch = { navController.navigate(ROUTE_SEARCH) }
                     )
                 }
                 composable(

@@ -16,8 +16,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,7 +52,8 @@ fun JournalScreen(
     viewModel: DaylogViewModel,
     onOpenEntry: (String) -> Unit,
     onWriteFirstEntry: () -> Unit,
-    onWriteEntryForDate: (String) -> Unit
+    onWriteEntryForDate: (String) -> Unit,
+    onOpenSearch: () -> Unit = {}
 ) {
     val colors = daylogColors()
     val entries by viewModel.journalHistory().collectAsState(initial = null)
@@ -62,9 +67,16 @@ fun JournalScreen(
 
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         Spacer(Modifier.height(32.dp))
-        Text("Journal", color = Color.White, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Light)
-        Spacer(Modifier.height(8.dp))
-        Text("Every entry, kept in order.", color = colors.muted, fontSize = 15.sp, lineHeight = 22.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+            Column {
+                Text("Journal", color = Color.White, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Light)
+                Spacer(Modifier.height(8.dp))
+                Text("Every entry, kept in order.", color = colors.muted, fontSize = 15.sp, lineHeight = 22.sp)
+            }
+            IconButton(onClick = onOpenSearch) {
+                Icon(Icons.Filled.Search, contentDescription = "Search journal", tint = colors.muted)
+            }
+        }
         Spacer(Modifier.height(20.dp))
         JournalViewToggle(
             mode = mode,

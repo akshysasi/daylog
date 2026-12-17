@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -57,7 +58,7 @@ private enum class ReminderTarget { JOURNAL, ROUTINE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(viewModel: DaylogViewModel) {
+fun SettingsScreen(viewModel: DaylogViewModel, onOpenDataManagement: () -> Unit = {}) {
     val colors = daylogColors()
     val settings by viewModel.settings.collectAsState()
     val context = LocalContext.current
@@ -170,6 +171,24 @@ fun SettingsScreen(viewModel: DaylogViewModel) {
         )
 
         Spacer(Modifier.height(32.dp))
+        SectionLabel("YOUR DATA")
+        Spacer(Modifier.height(12.dp))
+        NoirCard(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpenDataManagement() }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Data Management", color = Color.White, fontSize = 16.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Backup, restore, export and storage", color = colors.muted, fontSize = 13.sp)
+                }
+                Icon(Icons.Filled.ChevronRight, contentDescription = "Open Data Management", tint = colors.muted)
+            }
+        }
+
+        Spacer(Modifier.height(32.dp))
         SectionLabel("ABOUT")
         Spacer(Modifier.height(12.dp))
         NoirCard(Modifier.fillMaxWidth()) {
@@ -184,7 +203,7 @@ fun SettingsScreen(viewModel: DaylogViewModel) {
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Version", color = colors.muted, fontSize = 14.sp)
-                Text("0.3", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("0.4", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         Spacer(Modifier.height(32.dp))

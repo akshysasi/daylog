@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -52,6 +53,8 @@ class SettingsRepository(context: Context) {
             )
         }
 
+    suspend fun settingsFirst(): DaylogSettings = settings.first()
+
     suspend fun setThemeName(themeName: String) {
         dataStore.edit { it[KEY_THEME] = themeName }
     }
@@ -72,6 +75,32 @@ class SettingsRepository(context: Context) {
         }
     }
 
+    /** ISO local date-time of the last successful backup, if any. Kept out of [DaylogSettings] backup payloads. */
+    val lastBackupAt: Flow<String?> = dataStore.data
+        .catch { error -> if (error is IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw error }
+        .map { it[KEY_LAST_BACKUP_AT] }
+
+    suspend fun setLastBackupAt(isoDateTime: String) {
+        dataStore.edit { it[KEY_LAST_BACKUP_AT] = isoDateTime }
+    }
+
+    /** Applies a full settings snapshot (used by backup restore) in a single DataStore edit. */
+    suspend fun applyAll(settings: DaylogSettings) {
+        dataStore.edit {
+            it[KEY_THEME] = settings.themeName
+            it[KEY_JOURNAL_ENABLED] = settings.journalReminderEnabled
+            it[KEY_JOURNAL_HOUR] = settings.journalReminderHour.coerceIn(0, 23)
+            it[KEY_JOURNAL_MINUTE] = settings.journalReminderMinute.coerceIn(0, 59)
+            it[KEY_ROUTINE_ENABLED] = settings.routineReminderEnabled
+            it[KEY_ROUTINE_HOUR] = settings.routineReminderHour.coerceIn(0, 23)
+            it[KEY_ROUTINE_MINUTE] = settings.routineReminderMinute.coerceIn(0, 59)
+        }
+    }
+
+    suspend fun resetAll() {
+        dataStore.edit { it.clear() }
+    }
+
     private companion object {
         val KEY_THEME = stringPreferencesKey("theme_name")
         val KEY_JOURNAL_ENABLED = booleanPreferencesKey("journal_reminder_enabled")
@@ -80,5 +109,6 @@ class SettingsRepository(context: Context) {
         val KEY_ROUTINE_ENABLED = booleanPreferencesKey("routine_reminder_enabled")
         val KEY_ROUTINE_HOUR = intPreferencesKey("routine_reminder_hour")
         val KEY_ROUTINE_MINUTE = intPreferencesKey("routine_reminder_minute")
+        val KEY_LAST_BACKUP_AT = stringPreferencesKey("last_backup_at")
     }
 }
