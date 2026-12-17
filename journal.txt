@@ -48,3 +48,32 @@ Today’s work
 - TXT export (all or date range, UTF-8, readable separators) and PDF export (print-friendly light pages, headings/moods/page numbers, whole-line pagination that never strands a heading; complex-script shaping via StaticLayout with on-device Noto Malayalam font resolution, VF paths included).
 - Data Management screen in Settings: backup (with last-backup date), restore, export controls, storage counts/size, and a danger zone (clear journal / clear routine history / clear all with double confirmation, all transactional).
 - Room schema unchanged (v2). Verification: 63 unit tests pass and assembleDebug succeeds. On the API 37 emulator v0.4 installed over v0.3 and resumed without a crash, but recurring System UI ANR dialogs again blocked visual tap-through of the file-picker flows, which still need a manual pass on a physical device.
+# 17 December 2026
+### Daylog v0.4 — Search, Preserve, Remember
+
+Today marks the completion of our original four-day Daylog development plan.
+
+We successfully completed Daylog v0.4, introducing journal search, JSON backup and restoration, TXT and PDF exports, and a dedicated Data Management section.
+
+The backup system now preserves journal entries, moods, routines, completion history and settings. Restore supports both Merge and Replace modes, with validation and duplicate prevention to protect existing data.
+
+We also implemented Malayalam-aware PDF rendering and laid the foundation for Daylog Vault, which will eventually support encrypted personal backups.
+
+The latest build succeeded, and all 63 automated unit tests passed.
+
+Looking back, Daylog has evolved considerably:
+
+- v0.1 — Journal and routine tracking.
+- v0.2 — Navigation, journal history and insights.
+- v0.3 — Calendar, moods, streaks, themes and reminders.
+- v0.4 — Search, backup, restore and exports.
+
+Four development milestones completed. What started as a simple personal journal has become a much more complete application.
+
+Physical-device testing of the new backup, restore and export features is still pending.
+
+The next milestone will focus on polishing the application, improving reliability and preparing for a proper v1.0 release.
+
+**Four days. Four milestones. One project built from the ground up.**
+
+Daylog is becoming something worth keeping.
