@@ -78,11 +78,19 @@ The next milestone will focus on polishing the application, improving reliabilit
 
 Daylog is becoming something worth keeping.
 
-## 18 December 2026 — Daylog v0.5
+**18 December 2026**
 
-- Guided Reflection (from Home): 24 bundled prompts in 8 categories, deterministic date-seeded selection that avoids prompts answered in the last 7 days, multiple saved responses per day stored separately from the journal entry (editable/deletable), optional mood applied to today's entry when one exists.
-- Personal Goals (from Home): manual and routine-linked goals with categories, optional target date/value, progress calculated from real completion history (distinct routine+date, since goal creation), active/completed views, complete/reopen, routine linking/unlinking, and transactional delete (routine deletion also removes its goal links).
-- Journal Insights upgrade: mood trends (7/30/90 days, only user-recorded moods), writing patterns (average/week, streaks, most active weekday, 6-month bars), reflection statistics,privacy-gated local text analysis (word counts and frequent words with stop-word filtering and Malayalam-safe tokenization), and rule-based summaries from real data.
-- Daylog Vault implemented: AES-256-GCM with PBKDF2-HMAC-SHA256 (600k iterations, random salt/nonce, versioned .daylogvault format). Standard unencrypted JSON backup (now format v2 including goals/reflections; v1 backups still restore) coexists with password-protected Vault backup/restore in Data Management. Wrong passwords and tampered files fail authentication without touching data.
-- Glance home-screen widget: today's date, routine count/progress, up to 3 routines with tap-to-toggle (same Room data), and a journal shortcut; refreshes on routine changes, restore/clear, and every 30 minutes for date rollover. No journal content is shown.
-- Database v2 -> v3 migration adds goals, goal_routines and reflection_responses tables only; existing data untouched (migration SQL matches Room's generated schema and was checked at SQL level). Verification: 87 unit tests pass and assembleDebug succeeds. On the API 37 emulator v0.5 installed over v0.4, resumed without a crash with the migrated database, and the widget receiver registered; visual tap-through of the new screens and actual widget placement still need a manual pass on a physical device.
+Today, I reached another major milestone with Daylog.
+
+Version 0.5 is implemented, and it feels like the project has evolved into something much bigger than the simple journal and routine tracker I originally imagined.
+
+This update introduced guided journaling, personal goals, improved insights, encrypted backups through Daylog Vault, and a home-screen widget. It also brought the project to 87 passing unit tests.
+
+One thing I'm particularly proud of is the attention to privacy. Journal analysis happens locally, and the Vault uses proper encryption to protect personal backups. I'm also happy that the existing database and journal data have been preserved throughout these updates.
+
+There is still work to do. I need to test the new features properly on my physical phone, especially the Vault and widget. But the core implementation is complete, and that's something worth appreciating.
+
+Daylog started as an idea, and now it's becoming a real application with its own identity and architecture.
+
+**Today's reminder:** Don't underestimate what consistent progress can build. One version at a time.
+
