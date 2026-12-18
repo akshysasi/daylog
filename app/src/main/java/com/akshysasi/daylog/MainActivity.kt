@@ -34,6 +34,10 @@ import androidx.navigation.navArgument
 import com.akshysasi.daylog.ui.DataManagementScreen
 import com.akshysasi.daylog.ui.DaylogTheme
 import com.akshysasi.daylog.ui.DaylogThemeChoice
+import com.akshysasi.daylog.ui.GoalCreateScreen
+import com.akshysasi.daylog.ui.GoalDetailScreen
+import com.akshysasi.daylog.ui.GoalsScreen
+import com.akshysasi.daylog.ui.GuidedJournalScreen
 import com.akshysasi.daylog.ui.HomeScreen
 import com.akshysasi.daylog.ui.InsightsScreen
 import com.akshysasi.daylog.ui.JournalDetailScreen
@@ -50,6 +54,11 @@ private const val ROUTE_INSIGHTS = "insights"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_SEARCH = "search"
 private const val ROUTE_DATA = "settings/data"
+private const val ROUTE_GUIDED = "guided"
+private const val ROUTE_GOALS = "goals"
+private const val ROUTE_GOAL_NEW = "goals/new"
+private const val ROUTE_GOAL_DETAIL = "goals/{id}"
+private const val ARG_GOAL_ID = "id"
 private const val ARG_DATE = "date"
 
 private data class TopLevelDestination(val route: String, val label: String, val icon: ImageVector)
@@ -112,7 +121,40 @@ private fun DaylogApp(viewModel: DaylogViewModel) {
                 modifier = Modifier.padding(innerPadding)
             ) {
                 composable(ROUTE_HOME) {
-                    HomeScreen(viewModel, onOpenSettings = { navController.navigate(ROUTE_SETTINGS) })
+                    HomeScreen(
+                        viewModel,
+                        onOpenSettings = { navController.navigate(ROUTE_SETTINGS) },
+                        onOpenGuided = { navController.navigate(ROUTE_GUIDED) },
+                        onOpenGoals = { navController.navigate(ROUTE_GOALS) }
+                    )
+                }
+                composable(ROUTE_GUIDED) {
+                    GuidedJournalScreen(viewModel, onBack = { navController.popBackStack() })
+                }
+                composable(ROUTE_GOALS) {
+                    GoalsScreen(
+                        viewModel = viewModel,
+                        onOpenGoal = { id -> navController.navigate("goals/$id") },
+                        onCreateGoal = { navController.navigate(ROUTE_GOAL_NEW) },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(ROUTE_GOAL_NEW) {
+                    GoalCreateScreen(viewModel, onBack = { navController.popBackStack() })
+                }
+                composable(
+                    ROUTE_GOAL_DETAIL,
+                    arguments = listOf(navArgument(ARG_GOAL_ID) { type = NavType.LongType })
+                ) { backStackEntry: NavBackStackEntry ->
+                    val goalId = backStackEntry.arguments?.getLong(ARG_GOAL_ID)
+                    if (goalId != null) {
+                        GoalDetailScreen(
+                            viewModel = viewModel,
+                            goalId = goalId,
+                            onBack = { navController.popBackStack() },
+                            onDeleted = { navController.popBackStack() }
+                        )
+                    }
                 }
                 composable(ROUTE_SETTINGS) {
                     SettingsScreen(viewModel, onOpenDataManagement = { navController.navigate(ROUTE_DATA) })

@@ -1,5 +1,8 @@
 package com.akshysasi.daylog.data.backup
 
+import com.akshysasi.daylog.data.GoalCategory
+import com.akshysasi.daylog.data.GoalProgressType
+import com.akshysasi.daylog.data.GoalStatus
 import com.akshysasi.daylog.data.Mood
 import com.akshysasi.daylog.ui.DaylogThemeChoice
 import java.time.LocalDate
@@ -11,7 +14,9 @@ data class BackupPreview(
     val journalEntryCount: Int,
     val routineCount: Int,
     val completionCount: Int,
-    val settingsIncluded: Boolean
+    val settingsIncluded: Boolean,
+    val reflectionCount: Int = 0,
+    val goalCount: Int = 0
 )
 
 sealed interface BackupValidation {
@@ -44,8 +49,8 @@ object BackupValidator {
         val version = backup.backupVersion
         if (version == null) {
             errors += "Missing backup version."
-        } else if (version != DaylogVault.CURRENT_BACKUP_VERSION) {
-            errors += "Unsupported backup version $version (this version of Daylog supports version ${DaylogVault.CURRENT_BACKUP_VERSION})."
+        } else if (version !in DaylogVault.SUPPORTED_BACKUP_VERSIONS) {
+            errors += "Unsupported backup version $version (this version of Daylog supports versions ${DaylogVault.SUPPORTED_BACKUP_VERSIONS.sorted().joinToString(", ")})."
         }
         if (backup.encrypted == true) {
             errors += "Encrypted backups are not supported by this version of Daylog yet."
@@ -116,6 +121,66 @@ object BackupValidator {
             }
         }
 
+        // v0.5 sections are optional in the file so version 1 backups stay valid.
+        val reflectionIds = mutableSetOf<Long>()
+        data.reflectionResponses.orEmpty().forEachIndexed { index, response ->
+            val label = "Reflection response ${index + 1}"
+            val id = response.id
+            if (id == null || id <= 0) {
+                errors += "$label has a missing or invalid identifier."
+            } else if (!reflectionIds.add(id)) {
+                errors += "Duplicate reflection response identifier $id."
+            }
+            val date = response.date
+            if (date == null || parseDate(date) == null) errors += "$label has an invalid date."
+            if (response.promptId.isNullOrBlank()) errors += "$label is missing its prompt identifier."
+            if (response.promptText.isNullOrBlank()) errors += "$label is missing its prompt text."
+            if (response.responseText == null) errors += "$label is missing its response text."
+            val created = response.createdAt
+            if (created != null && created < 0) errors += "$label has an invalid creation timestamp."
+            val updated = response.updatedAt
+            if (updated != null && updated < 0) errors += "$label has an invalid updated timestamp."
+        }
+
+        val goalIds = mutableSetOf<Long>()
+        data.goals.orEmpty().forEachIndexed { index, goal ->
+            val label = "Goal ${index + 1}"
+            val id = goal.id
+            if (id == null || id <= 0) {
+                errors += "$label has a missing or invalid identifier."
+            } else if (!goalIds.add(id)) {
+                errors += "Duplicate goal identifier $id."
+            }
+            if (goal.title.isNullOrBlank()) errors += "$label is missing its title."
+            if (GoalCategory.fromName(goal.category) == null) errors += "$label has an unknown category."
+            if (GoalProgressType.entries.none { it.name.equals(goal.progressType, ignoreCase = true) }) {
+                errors += "$label has an unknown progress type."
+            }
+            if (goal.status != null && GoalStatus.entries.none { it.name.equals(goal.status, ignoreCase = true) }) {
+                errors += "$label has an unknown status."
+            }
+            val targetDate = goal.targetDate
+            if (targetDate != null && parseDate(targetDate) == null) errors += "$label has an invalid target date."
+            val target = goal.manualTarget
+            if (target != null && target < 0) errors += "$label has an invalid target value."
+            val current = goal.manualCurrent
+            if (current != null && current < 0) errors += "$label has an invalid current progress value."
+            val created = goal.createdAt
+            if (created != null && created < 0) errors += "$label has an invalid creation timestamp."
+        }
+
+        val linkKeys = mutableSetOf<Pair<Long, Long>>()
+        data.goalRoutineLinks.orEmpty().forEachIndexed { index, link ->
+            val label = "Goal-routine link ${index + 1}"
+            val goalId = link.goalId
+            val routineId = link.routineId
+            if (goalId == null || goalId !in goalIds) errors += "$label references an unknown goal."
+            if (routineId == null || routineId !in routineIds) errors += "$label references an unknown routine."
+            if (goalId != null && routineId != null && !linkKeys.add(goalId to routineId)) {
+                errors += "Duplicate goal-routine link for goal $goalId and routine $routineId."
+            }
+        }
+
         data.settings?.let { settings ->
             val theme = settings.themeName
             if (theme != null && DaylogThemeChoice.entries.none { it.name.equals(theme, ignoreCase = true) }) {
@@ -138,7 +203,9 @@ object BackupValidator {
                     journalEntryCount = entries.orEmpty().size,
                     routineCount = routines.orEmpty().size,
                     completionCount = completions.orEmpty().size,
-                    settingsIncluded = data.settings != null
+                    settingsIncluded = data.settings != null,
+                    reflectionCount = data.reflectionResponses.orEmpty().size,
+                    goalCount = data.goals.orEmpty().size
                 )
             )
         } else {

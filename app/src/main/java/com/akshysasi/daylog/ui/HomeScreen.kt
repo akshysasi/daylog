@@ -50,7 +50,12 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-fun HomeScreen(viewModel: DaylogViewModel, onOpenSettings: () -> Unit = {}) {
+fun HomeScreen(
+    viewModel: DaylogViewModel,
+    onOpenSettings: () -> Unit = {},
+    onOpenGuided: () -> Unit = {},
+    onOpenGoals: () -> Unit = {}
+) {
     val colors = daylogColors()
     val todayDate = remember { LocalDate.now() }
     val today = todayDate.toString()
@@ -121,6 +126,10 @@ fun HomeScreen(viewModel: DaylogViewModel, onOpenSettings: () -> Unit = {}) {
             if (saved) Text("Saved", color = colors.accent, fontSize = 13.sp, modifier = Modifier.padding(end = 14.dp))
             PrimaryButton(text = "Save entry", onClick = { viewModel.saveJournal(today, entry, Mood.fromName(selectedMoodName)) { saved = true } })
         }
+        Spacer(Modifier.height(18.dp))
+        HomeEntryRow(title = "Guided reflection", subtitle = "Answer a thoughtful prompt", onClick = onOpenGuided)
+        Spacer(Modifier.height(8.dp))
+        HomeEntryRow(title = "Goals", subtitle = "Track what matters to you", onClick = onOpenGoals)
         Spacer(Modifier.height(36.dp))
         HorizontalDivider(color = colors.border)
         Spacer(Modifier.height(24.dp))
@@ -261,5 +270,30 @@ fun HomeScreen(viewModel: DaylogViewModel, onOpenSettings: () -> Unit = {}) {
                 TextButton(onClick = { routineToDelete = null }) { Text("Cancel", color = colors.accent) }
             }
         )
+    }
+}
+
+@Composable
+private fun HomeEntryRow(title: String, subtitle: String, onClick: () -> Unit) {
+    val colors = daylogColors()
+    Surface(
+        onClick = onClick,
+        color = colors.surface,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, colors.border),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(2.dp))
+                Text(subtitle, color = colors.muted, fontSize = 12.sp)
+            }
+            Text("›", color = colors.muted, fontSize = 20.sp)
+        }
     }
 }

@@ -63,15 +63,52 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
-@Database(entities = [JournalEntry::class, Routine::class, RoutineCompletion::class], version = 2, exportSchema = false)
+private val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // v0.5: personal goals, goal-routine links and guided reflection
+        // responses. New tables only; every existing row is untouched.
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `goals` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`title` TEXT NOT NULL, `description` TEXT NOT NULL, `category` TEXT NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, `targetDate` TEXT, `progressType` TEXT NOT NULL, " +
+                "`manualTarget` INTEGER, `manualCurrent` INTEGER NOT NULL, `status` TEXT NOT NULL, " +
+                "`completedAt` INTEGER)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `goal_routines` (`goalId` INTEGER NOT NULL, " +
+                "`routineId` INTEGER NOT NULL, PRIMARY KEY(`goalId`, `routineId`))"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `reflection_responses` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`date` TEXT NOT NULL, `promptId` TEXT NOT NULL, `promptText` TEXT NOT NULL, " +
+                "`category` TEXT NOT NULL, `responseText` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL)"
+        )
+    }
+}
+
+@Database(
+    entities = [
+        JournalEntry::class,
+        Routine::class,
+        RoutineCompletion::class,
+        Goal::class,
+        GoalRoutineLink::class,
+        ReflectionResponse::class
+    ],
+    version = 3,
+    exportSchema = false
+)
 abstract class DaylogDatabase : RoomDatabase() {
     abstract fun journalDao(): JournalDao
     abstract fun routineDao(): RoutineDao
+    abstract fun goalDao(): GoalDao
+    abstract fun reflectionDao(): ReflectionDao
     companion object {
         @Volatile private var instance: DaylogDatabase? = null
         fun get(context: android.content.Context): DaylogDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, DaylogDatabase::class.java, "daylog.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build().also { instance = it }
         }
     }

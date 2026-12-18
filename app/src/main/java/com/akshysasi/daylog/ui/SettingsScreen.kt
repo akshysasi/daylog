@@ -171,6 +171,34 @@ fun SettingsScreen(viewModel: DaylogViewModel, onOpenDataManagement: () -> Unit 
         )
 
         Spacer(Modifier.height(32.dp))
+        SectionLabel("PRIVACY · INSIGHTS")
+        Spacer(Modifier.height(12.dp))
+        NoirCard(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Journal text analysis", color = Color.White, fontSize = 16.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Simple word patterns on Insights, processed only on this device.",
+                        color = colors.muted, fontSize = 13.sp, lineHeight = 19.sp
+                    )
+                }
+                Switch(
+                    checked = settings.textAnalysisEnabled,
+                    onCheckedChange = { viewModel.setTextAnalysisEnabled(it) },
+                    colors = androidx.compose.material3.SwitchDefaults.colors(
+                        checkedThumbColor = colors.onAccent,
+                        checkedTrackColor = colors.accent,
+                        checkedBorderColor = colors.accent,
+                        uncheckedThumbColor = colors.muted,
+                        uncheckedTrackColor = colors.surface,
+                        uncheckedBorderColor = colors.border
+                    )
+                )
+            }
+        }
+
+        Spacer(Modifier.height(32.dp))
         SectionLabel("YOUR DATA")
         Spacer(Modifier.height(12.dp))
         NoirCard(Modifier.fillMaxWidth()) {

@@ -16,7 +16,9 @@ data class RestoreOutcome(
     val routinesInserted: Int,
     val completionsInserted: Int,
     val completionsSkipped: Int,
-    val settingsApplied: DaylogSettings?
+    val settingsApplied: DaylogSettings?,
+    val reflectionsInserted: Int = 0,
+    val goalsInserted: Int = 0
 )
 
 class BackupException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -34,6 +36,9 @@ class BackupRepository(
         val entries = database.journalDao().getAll()
         val routines = database.routineDao().getAllRoutines()
         val completions = database.routineDao().getAllCompletions()
+        val reflections = database.reflectionDao().getAll()
+        val goals = database.goalDao().getAll()
+        val links = database.goalDao().getAllLinks()
         DaylogBackupFile(
             app = DaylogVault.APP_ID,
             backupVersion = DaylogVault.CURRENT_BACKUP_VERSION,
@@ -43,7 +48,10 @@ class BackupRepository(
                 journalEntries = entries.map { it.toBackupEntry() },
                 routines = routines.map { it.toBackupRoutine() },
                 routineCompletions = completions.map { it.toBackupCompletion() },
-                settings = settings.toBackupSettings()
+                settings = settings.toBackupSettings(),
+                reflectionResponses = reflections.map { it.toBackupResponse() },
+                goals = goals.map { it.toBackupGoal() },
+                goalRoutineLinks = links.map { it.toBackupLink() }
             )
         )
     }
@@ -70,6 +78,9 @@ class BackupRepository(
         database.withTransaction {
             if (mode == RestoreMode.REPLACE) {
                 database.routineDao().deleteAllCompletions()
+                database.goalDao().deleteAllLinks()
+                database.goalDao().deleteAllGoals()
+                database.reflectionDao().deleteAllReflections()
                 database.routineDao().deleteAllRoutines()
                 database.journalDao().deleteAll()
             }
@@ -77,6 +88,10 @@ class BackupRepository(
             val existingRoutines = if (mode == RestoreMode.REPLACE) emptyList() else database.routineDao().getAllRoutines()
             val existingCompletions =
                 if (mode == RestoreMode.REPLACE) emptyList() else database.routineDao().getAllCompletions()
+            val existingReflections =
+                if (mode == RestoreMode.REPLACE) emptyList() else database.reflectionDao().getAll()
+            val existingGoals = if (mode == RestoreMode.REPLACE) emptyList() else database.goalDao().getAll()
+            val existingLinks = if (mode == RestoreMode.REPLACE) emptyList() else database.goalDao().getAllLinks()
 
             val plan = RestorePlanner.plan(
                 mode = mode,
@@ -84,7 +99,10 @@ class BackupRepository(
                 existingEntries = existingEntries,
                 existingRoutines = existingRoutines,
                 existingCompletions = existingCompletions,
-                nowMillis = System.currentTimeMillis()
+                nowMillis = System.currentTimeMillis(),
+                existingReflections = existingReflections,
+                existingGoals = existingGoals,
+                existingLinks = existingLinks
             )
 
             plan.routinesToInsert.forEach { routine ->
@@ -97,6 +115,17 @@ class BackupRepository(
             plan.completionsToInsert.forEach { completion ->
                 database.routineDao().setCompletion(completion)
             }
+            plan.reflectionsToInsert.forEach { response ->
+                val insertedId = database.reflectionDao().insertReflection(response)
+                check(insertedId == response.id) { "Reflection insert returned unexpected id $insertedId (expected ${response.id})." }
+            }
+            plan.goalsToInsert.forEach { goal ->
+                val insertedId = database.goalDao().insertGoal(goal)
+                check(insertedId == goal.id) { "Goal insert returned unexpected id $insertedId (expected ${goal.id})." }
+            }
+            plan.linksToInsert.forEach { link ->
+                database.goalDao().insertLink(link)
+            }
 
             outcome = RestoreOutcome(
                 entriesInserted = plan.entriesToInsert.size,
@@ -104,7 +133,9 @@ class BackupRepository(
                 routinesInserted = plan.routinesToInsert.size,
                 completionsInserted = plan.completionsToInsert.size,
                 completionsSkipped = plan.completionsSkipped,
-                settingsApplied = null
+                settingsApplied = null,
+                reflectionsInserted = plan.reflectionsToInsert.size,
+                goalsInserted = plan.goalsToInsert.size
             )
         }
 
@@ -139,9 +170,32 @@ class BackupRepository(
     suspend fun clearAllData() = withContext(Dispatchers.IO) {
         database.withTransaction {
             database.routineDao().deleteAllCompletions()
+            database.goalDao().deleteAllLinks()
+            database.goalDao().deleteAllGoals()
+            database.reflectionDao().deleteAllReflections()
             database.routineDao().deleteAllRoutines()
             database.journalDao().deleteAll()
         }
         settingsRepository.resetAll()
     }
+
+    suspend fun buildEncryptedBackup(settings: DaylogSettings, password: CharArray): ByteArray =
+        withContext(Dispatchers.Default) {
+            val jsonBytes = buildBackupJson(settings).toByteArray(Charsets.UTF_8)
+            try {
+                AesGcmBackupCipher().encrypt(jsonBytes, password)
+            } finally {
+                jsonBytes.fill(0)
+            }
+        }
+
+    suspend fun decryptVaultBackup(bytes: ByteArray, password: CharArray): BackupValidation =
+        withContext(Dispatchers.Default) {
+            val plain = AesGcmBackupCipher().decrypt(bytes, password)
+            try {
+                validateJson(plain.toString(Charsets.UTF_8))
+            } finally {
+                plain.fill(0)
+            }
+        }
 }

@@ -5,18 +5,29 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import com.akshysasi.daylog.data.DaylogDatabase
 import com.akshysasi.daylog.data.DaylogSettings
+import com.akshysasi.daylog.data.Goal
+import com.akshysasi.daylog.data.GoalCategory
+import com.akshysasi.daylog.data.GoalProgressType
+import com.akshysasi.daylog.data.GoalRoutineLink
+import com.akshysasi.daylog.data.GoalStatus
 import com.akshysasi.daylog.data.JournalEntry
 import com.akshysasi.daylog.data.Mood
 import com.akshysasi.daylog.data.Routine
 import com.akshysasi.daylog.data.RoutineCompletion
 import com.akshysasi.daylog.data.SettingsRepository
+import com.akshysasi.daylog.data.ReflectionResponse
 import com.akshysasi.daylog.data.backup.BackupRepository
 import com.akshysasi.daylog.data.backup.BackupValidation
+import com.akshysasi.daylog.data.backup.VaultAuthException
+import com.akshysasi.daylog.data.backup.VaultFormatException
 import com.akshysasi.daylog.data.backup.DaylogBackupFile
 import com.akshysasi.daylog.data.backup.RestoreMode
 import com.akshysasi.daylog.data.export.JournalPdfExporter
+import com.akshysasi.daylog.data.guided.ReflectionPrompts
+import com.akshysasi.daylog.widget.DaylogWidget
 import com.akshysasi.daylog.data.export.JournalTextExporter
 import com.akshysasi.daylog.data.search.JournalSearchUtils
 import com.akshysasi.daylog.reminders.ReminderScheduler
@@ -24,6 +35,7 @@ import com.akshysasi.daylog.ui.DaylogThemeChoice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -99,6 +111,7 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
         val cleanTitle = title.trim()
         if (cleanTitle.isNotEmpty()) viewModelScope.launch {
             database.routineDao().add(Routine(title = cleanTitle))
+            refreshWidgets()
         }
     }
 
@@ -106,6 +119,7 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
         val cleanTitle = title.trim()
         if (cleanTitle.isNotEmpty()) viewModelScope.launch {
             database.routineDao().updateTitle(routineId, cleanTitle)
+            refreshWidgets()
         }
     }
 
@@ -113,14 +127,17 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             database.withTransaction {
                 database.routineDao().deleteCompletionsFor(routineId)
+                database.goalDao().deleteLinksForRoutine(routineId)
                 database.routineDao().deleteRoutine(routineId)
             }
+            refreshWidgets()
         }
     }
 
     fun setRoutineCompletion(routineId: Long, date: String, completed: Boolean) {
         viewModelScope.launch {
             database.routineDao().setCompletion(RoutineCompletion(routineId, date, completed))
+            refreshWidgets()
         }
     }
 
@@ -161,6 +178,7 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
                         ReminderScheduler.cancelRoutine(context)
                     }
                 }
+                refreshWidgets()
                 onComplete(
                     true,
                     "Restore complete. ${outcome.entriesInserted} entries added, " +
@@ -231,9 +249,198 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
                 val context = getApplication<Application>().applicationContext
                 ReminderScheduler.cancelJournal(context)
                 ReminderScheduler.cancelRoutine(context)
+                refreshWidgets()
                 onComplete(true, "All Daylog data was cleared.")
             } catch (error: Exception) {
                 onComplete(false, "Could not clear all data. ${error.message ?: ""}")
+            }
+        }
+    }
+
+    // ---- Guided reflections ----
+
+    fun reflectionsForDate(date: String): Flow<List<ReflectionResponse>> =
+        database.reflectionDao().observeForDate(date)
+
+    fun allReflections(): Flow<List<ReflectionResponse>> = database.reflectionDao().observeAll()
+
+    fun saveReflection(date: String, promptId: String, responseText: String) {
+        val prompt = ReflectionPrompts.byId(promptId) ?: return
+        if (responseText.isBlank()) return
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            database.reflectionDao().insertReflection(
+                ReflectionResponse(
+                    date = date,
+                    promptId = prompt.id,
+                    promptText = prompt.text,
+                    category = prompt.category,
+                    responseText = responseText.trim(),
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+        }
+    }
+
+    fun updateReflection(id: Long, responseText: String) {
+        if (responseText.isBlank()) return
+        viewModelScope.launch {
+            val existing = database.reflectionDao().getAll().firstOrNull { it.id == id } ?: return@launch
+            database.reflectionDao().updateReflection(
+                existing.copy(responseText = responseText.trim(), updatedAt = System.currentTimeMillis())
+            )
+        }
+    }
+
+    fun deleteReflection(id: Long) {
+        viewModelScope.launch { database.reflectionDao().deleteReflection(id) }
+    }
+
+    /** Applies a mood choice to today's journal entry when one exists; never creates an entry. */
+    fun applyMoodIfEntryExists(date: String, mood: Mood?) {
+        viewModelScope.launch {
+            val entry = database.journalDao().observe(date).first() ?: return@launch
+            database.journalDao().save(entry.copy(mood = mood?.name, updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    // ---- Goals ----
+
+    fun goals(): Flow<List<Goal>> = database.goalDao().observeAll()
+    fun goalLinks(): Flow<List<GoalRoutineLink>> = database.goalDao().observeAllLinks()
+
+    fun createGoal(
+        title: String,
+        description: String,
+        category: GoalCategory,
+        targetDate: String?,
+        progressType: GoalProgressType,
+        manualTarget: Int?,
+        linkedRoutineIds: Set<Long>
+    ) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) return
+        viewModelScope.launch {
+            database.withTransaction {
+                val goalId = database.goalDao().insertGoal(
+                    Goal(
+                        title = cleanTitle,
+                        description = description.trim(),
+                        category = category.name,
+                        targetDate = targetDate,
+                        progressType = progressType.name,
+                        manualTarget = manualTarget?.takeIf { it > 0 },
+                        manualCurrent = 0,
+                        status = GoalStatus.ACTIVE.name
+                    )
+                )
+                linkedRoutineIds.forEach { routineId ->
+                    database.goalDao().insertLink(GoalRoutineLink(goalId, routineId))
+                }
+            }
+        }
+    }
+
+    fun updateGoal(goal: Goal, linkedRoutineIds: Set<Long>) {
+        if (goal.title.isBlank()) return
+        viewModelScope.launch {
+            database.withTransaction {
+                database.goalDao().updateGoal(goal.copy(title = goal.title.trim()))
+                database.goalDao().deleteLinksForGoal(goal.id)
+                linkedRoutineIds.forEach { routineId ->
+                    database.goalDao().insertLink(GoalRoutineLink(goal.id, routineId))
+                }
+            }
+        }
+    }
+
+    fun deleteGoal(id: Long) {
+        viewModelScope.launch {
+            database.withTransaction {
+                database.goalDao().deleteLinksForGoal(id)
+                database.goalDao().deleteGoal(id)
+            }
+        }
+    }
+
+    fun setGoalCompleted(id: Long, completed: Boolean) {
+        viewModelScope.launch {
+            val goal = database.goalDao().getById(id) ?: return@launch
+            database.goalDao().updateGoal(
+                goal.copy(
+                    status = if (completed) GoalStatus.COMPLETED.name else GoalStatus.ACTIVE.name,
+                    completedAt = if (completed) System.currentTimeMillis() else null
+                )
+            )
+        }
+    }
+
+    fun setManualProgress(id: Long, value: Int) {
+        viewModelScope.launch {
+            val goal = database.goalDao().getById(id) ?: return@launch
+            database.goalDao().updateGoal(goal.copy(manualCurrent = value.coerceAtLeast(0)))
+        }
+    }
+
+    fun linkRoutineToGoal(goalId: Long, routineId: Long) {
+        viewModelScope.launch { database.goalDao().insertLink(GoalRoutineLink(goalId, routineId)) }
+    }
+
+    fun unlinkRoutineFromGoal(goalId: Long, routineId: Long) {
+        viewModelScope.launch { database.goalDao().deleteLink(goalId, routineId) }
+    }
+
+    fun setTextAnalysisEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setTextAnalysisEnabled(enabled) }
+    }
+
+    // ---- Vault (encrypted backup) ----
+
+    fun createVaultBackupToUri(uri: Uri, password: CharArray, onComplete: (success: Boolean, message: String) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val bytes = backupRepository.buildEncryptedBackup(settings.value, password)
+                val resolver = getApplication<Application>().contentResolver
+                withContext(Dispatchers.IO) {
+                    resolver.openOutputStream(uri)?.use { stream -> stream.write(bytes) }
+                        ?: throw IOException("Could not open the selected file for writing.")
+                }
+                settingsRepository.setLastBackupAt(LocalDateTime.now().toString())
+                onComplete(true, "Vault backup saved successfully.")
+            } catch (error: Exception) {
+                onComplete(false, "Vault backup failed. ${error.message ?: "Please try again."}")
+            } finally {
+                password.fill('\u0000')
+            }
+        }
+    }
+
+    fun readVaultBackup(bytes: ByteArray, password: CharArray, onComplete: (BackupValidation) -> Unit) {
+        viewModelScope.launch {
+            try {
+                onComplete(backupRepository.decryptVaultBackup(bytes, password))
+            } catch (error: VaultAuthException) {
+                onComplete(BackupValidation.Invalid(listOf(error.message ?: "Incorrect password.")))
+            } catch (error: VaultFormatException) {
+                onComplete(BackupValidation.Invalid(listOf(error.message ?: "This file is not a valid Daylog Vault backup.")))
+            } catch (error: Exception) {
+                onComplete(BackupValidation.Invalid(listOf("Could not read this Vault backup. ${error.message ?: ""}")))
+            } finally {
+                password.fill('\u0000')
+            }
+        }
+    }
+
+    private suspend fun refreshWidgets() {
+        withContext(Dispatchers.IO) {
+            try {
+                val context = getApplication<Application>().applicationContext
+                GlanceAppWidgetManager(context).getGlanceIds(DaylogWidget::class.java).forEach { glanceId ->
+                    DaylogWidget().update(context, glanceId)
+                }
+            } catch (error: Exception) {
+                // No widget placed yet, or the launcher rejected the update - never fail the user action.
             }
         }
     }

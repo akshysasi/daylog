@@ -4,7 +4,10 @@ import com.akshysasi.daylog.data.JournalEntry
 import com.akshysasi.daylog.data.Routine
 import com.akshysasi.daylog.data.RoutineCompletion
 import com.akshysasi.daylog.data.backup.BackupData
+import com.akshysasi.daylog.data.backup.BackupGoal
+import com.akshysasi.daylog.data.backup.BackupGoalRoutineLink
 import com.akshysasi.daylog.data.backup.BackupJournalEntry
+import com.akshysasi.daylog.data.backup.BackupReflectionResponse
 import com.akshysasi.daylog.data.backup.BackupRoutine
 import com.akshysasi.daylog.data.backup.BackupRoutineCompletion
 import com.akshysasi.daylog.data.backup.DaylogBackupFile
@@ -19,10 +22,16 @@ class RestorePlannerTest {
     private fun backup(
         entries: List<BackupJournalEntry> = emptyList(),
         routines: List<BackupRoutine> = emptyList(),
-        completions: List<BackupRoutineCompletion> = emptyList()
+        completions: List<BackupRoutineCompletion> = emptyList(),
+        reflections: List<BackupReflectionResponse> = emptyList(),
+        goals: List<BackupGoal> = emptyList(),
+        links: List<BackupGoalRoutineLink> = emptyList()
     ) = DaylogBackupFile(
         app = "Daylog", backupVersion = 1, createdAt = "2026-12-17T16:00:00", encrypted = false,
-        data = BackupData(journalEntries = entries, routines = routines, routineCompletions = completions)
+        data = BackupData(
+            journalEntries = entries, routines = routines, routineCompletions = completions,
+            reflectionResponses = reflections, goals = goals, goalRoutineLinks = links
+        )
     )
 
     @Test
@@ -127,5 +136,62 @@ class RestorePlannerTest {
         assertEquals(mapOf(5L to 5L), plan.routineIdMap)
         assertEquals(1, plan.completionsToInsert.size)
         assertEquals(0, plan.completionsSkipped)
+    }
+
+    @Test
+    fun `merge inserts new reflections and goals with remapped links`() {
+        val existingRoutines = listOf(Routine(id = 1L, title = "Walk", createdAt = 10L))
+        val plan = RestorePlanner.plan(
+            RestoreMode.MERGE,
+            backup(
+                routines = listOf(BackupRoutine(id = 1L, title = "Read", createdAt = 20L)),
+                reflections = listOf(
+                    BackupReflectionResponse(id = 5L, date = "2026-12-16", promptId = "p01", promptText = "Happy?", category = "Gratitude", responseText = "yes", createdAt = 1L, updatedAt = 2L)
+                ),
+                goals = listOf(
+                    BackupGoal(id = 3L, title = "Fitness", description = "", category = "HEALTH", createdAt = 10L, progressType = "ROUTINE", status = "ACTIVE")
+                ),
+                links = listOf(BackupGoalRoutineLink(goalId = 3L, routineId = 1L))
+            ),
+            emptyList(), existingRoutines, emptyList(), nowMillis = 100L,
+            existingReflections = listOf(
+                com.akshysasi.daylog.data.ReflectionResponse(id = 5L, date = "2026-12-15", promptId = "p02", promptText = "Grateful?", category = "Gratitude", responseText = "old")
+            )
+        )
+        // reflection id 5 already exists locally -> skipped in merge
+        assertTrue(plan.reflectionsToInsert.isEmpty())
+        assertEquals(1, plan.reflectionsSkipped)
+        assertEquals(listOf(3L), plan.goalsToInsert.map { it.id })
+        // routine 1 collided (Walk vs Read) -> remapped to fresh id 2; link follows
+        assertEquals(listOf(3L to 2L), plan.linksToInsert.map { it.goalId to it.routineId })
+    }
+
+    @Test
+    fun `replace inserts reflections goals and links`() {
+        val plan = RestorePlanner.plan(
+            RestoreMode.REPLACE,
+            backup(
+                routines = listOf(BackupRoutine(id = 4L, title = "Walk", createdAt = 10L)),
+                reflections = listOf(
+                    BackupReflectionResponse(id = 5L, date = "2026-12-16", promptId = "p01", promptText = "Happy?", category = "Gratitude", responseText = "yes", createdAt = 1L, updatedAt = 2L)
+                ),
+                goals = listOf(
+                    BackupGoal(id = 3L, title = "Fitness", description = "", category = "HEALTH", createdAt = 10L, progressType = "ROUTINE", status = "ACTIVE")
+                ),
+                links = listOf(BackupGoalRoutineLink(goalId = 3L, routineId = 4L))
+            ),
+            listOf(JournalEntry(date = "2026-12-16", text = "old", updatedAt = 1L)),
+            listOf(Routine(id = 9L, title = "Old", createdAt = 1L)),
+            emptyList(), nowMillis = 100L,
+            existingReflections = listOf(
+                com.akshysasi.daylog.data.ReflectionResponse(id = 5L, date = "2026-12-15", promptId = "p02", promptText = "Grateful?", category = "Gratitude", responseText = "old")
+            ),
+            existingGoals = listOf(
+                com.akshysasi.daylog.data.Goal(id = 3L, title = "Old goal", category = "OTHER", progressType = "MANUAL")
+            )
+        )
+        assertEquals(listOf(5L), plan.reflectionsToInsert.map { it.id })
+        assertEquals(listOf(3L), plan.goalsToInsert.map { it.id })
+        assertEquals(listOf(3L to 4L), plan.linksToInsert.map { it.goalId to it.routineId })
     }
 }

@@ -22,7 +22,8 @@ data class DaylogSettings(
     val journalReminderMinute: Int = DEFAULT_JOURNAL_MINUTE,
     val routineReminderEnabled: Boolean = false,
     val routineReminderHour: Int = DEFAULT_ROUTINE_HOUR,
-    val routineReminderMinute: Int = DEFAULT_ROUTINE_MINUTE
+    val routineReminderMinute: Int = DEFAULT_ROUTINE_MINUTE,
+    val textAnalysisEnabled: Boolean = true
 ) {
     companion object {
         const val DEFAULT_THEME = "NOIR"
@@ -49,11 +50,16 @@ class SettingsRepository(context: Context) {
                 journalReminderMinute = (prefs[KEY_JOURNAL_MINUTE] ?: DaylogSettings.DEFAULT_JOURNAL_MINUTE).coerceIn(0, 59),
                 routineReminderEnabled = prefs[KEY_ROUTINE_ENABLED] ?: false,
                 routineReminderHour = (prefs[KEY_ROUTINE_HOUR] ?: DaylogSettings.DEFAULT_ROUTINE_HOUR).coerceIn(0, 23),
-                routineReminderMinute = (prefs[KEY_ROUTINE_MINUTE] ?: DaylogSettings.DEFAULT_ROUTINE_MINUTE).coerceIn(0, 59)
+                routineReminderMinute = (prefs[KEY_ROUTINE_MINUTE] ?: DaylogSettings.DEFAULT_ROUTINE_MINUTE).coerceIn(0, 59),
+                textAnalysisEnabled = prefs[KEY_TEXT_ANALYSIS_ENABLED] ?: true
             )
         }
 
     suspend fun settingsFirst(): DaylogSettings = settings.first()
+
+    suspend fun setTextAnalysisEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_TEXT_ANALYSIS_ENABLED] = enabled }
+    }
 
     suspend fun setThemeName(themeName: String) {
         dataStore.edit { it[KEY_THEME] = themeName }
@@ -94,6 +100,7 @@ class SettingsRepository(context: Context) {
             it[KEY_ROUTINE_ENABLED] = settings.routineReminderEnabled
             it[KEY_ROUTINE_HOUR] = settings.routineReminderHour.coerceIn(0, 23)
             it[KEY_ROUTINE_MINUTE] = settings.routineReminderMinute.coerceIn(0, 59)
+            it[KEY_TEXT_ANALYSIS_ENABLED] = settings.textAnalysisEnabled
         }
     }
 
@@ -110,5 +117,6 @@ class SettingsRepository(context: Context) {
         val KEY_ROUTINE_HOUR = intPreferencesKey("routine_reminder_hour")
         val KEY_ROUTINE_MINUTE = intPreferencesKey("routine_reminder_minute")
         val KEY_LAST_BACKUP_AT = stringPreferencesKey("last_backup_at")
+        val KEY_TEXT_ANALYSIS_ENABLED = booleanPreferencesKey("text_analysis_enabled")
     }
 }

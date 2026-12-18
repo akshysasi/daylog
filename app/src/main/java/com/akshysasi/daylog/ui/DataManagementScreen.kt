@@ -19,6 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
@@ -85,6 +87,10 @@ fun DataManagementScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
     var exportFrom by remember { mutableStateOf<LocalDate?>(null) }
     var exportTo by remember { mutableStateOf<LocalDate?>(null) }
     var pickingFor by remember { mutableStateOf<String?>(null) }
+    var showVaultCreateDialog by remember { mutableStateOf(false) }
+    var pendingVaultPassword by remember { mutableStateOf<CharArray?>(null) }
+    var pendingVaultBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var showVaultRestoreDialog by remember { mutableStateOf(false) }
 
     val today = LocalDate.now()
     val exportRangeInvalid = exportFrom != null && exportTo != null && exportFrom!!.isAfter(exportTo)
@@ -133,6 +139,42 @@ fun DataManagementScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
                                 }
                             }
                         }
+                    }
+                } catch (error: Exception) {
+                    setStatus(false, "Could not read the selected file. ${error.message ?: ""}")
+                }
+            }
+        }
+    }
+    val vaultCreateLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val password = pendingVaultPassword
+        pendingVaultPassword = null
+        if (uri == null) {
+            password?.fill('\u0000')
+            status = false to "Vault backup cancelled."
+        } else if (password == null) {
+            status = false to "Vault backup cancelled."
+        } else {
+            busy = true
+            viewModel.createVaultBackupToUri(uri, password) { success, message -> setStatus(success, message) }
+        }
+    }
+    val vaultOpenLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) {
+            status = false to "Restore cancelled."
+        } else {
+            busy = true
+            scope.launch {
+                try {
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    }
+                    busy = false
+                    if (bytes == null || bytes.isEmpty()) {
+                        status = false to "Could not read the selected file."
+                    } else {
+                        pendingVaultBytes = bytes
+                        showVaultRestoreDialog = true
                     }
                 } catch (error: Exception) {
                     setStatus(false, "Could not read the selected file. ${error.message ?: ""}")
@@ -202,6 +244,12 @@ fun DataManagementScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             )
+            Spacer(Modifier.height(8.dp))
+            TextButton(
+                onClick = { showVaultCreateDialog = true },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Create Vault backup · password protected", color = colors.accent, fontSize = 14.sp) }
         }
 
         Spacer(Modifier.height(28.dp))
@@ -221,6 +269,12 @@ fun DataManagementScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             )
+            Spacer(Modifier.height(8.dp))
+            TextButton(
+                onClick = { vaultOpenLauncher.launch(arrayOf("*/*")) },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Restore Vault backup", color = colors.accent, fontSize = 14.sp) }
         }
 
         Spacer(Modifier.height(28.dp))
@@ -333,6 +387,12 @@ fun DataManagementScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
                     Text("Routines: ${preview.routineCount}", color = colors.muted, fontSize = 14.sp)
                     Text("Routine completion records: ${preview.completionCount}", color = colors.muted, fontSize = 14.sp)
                     Text("Settings included: ${if (preview.settingsIncluded) "Yes" else "No"}", color = colors.muted, fontSize = 14.sp)
+                    if (preview.reflectionCount > 0) {
+                        Text("Reflection responses: ${preview.reflectionCount}", color = colors.muted, fontSize = 14.sp)
+                    }
+                    if (preview.goalCount > 0) {
+                        Text("Goals: ${preview.goalCount}", color = colors.muted, fontSize = 14.sp)
+                    }
                     Spacer(Modifier.height(14.dp))
                     RestoreModeRow(
                         title = "Merge backup",
@@ -396,6 +456,51 @@ fun DataManagementScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
             },
             dismissButton = {
                 TextButton(onClick = { confirmReplace = false }) { Text("Cancel", color = colors.muted) }
+            }
+        )
+    }
+
+    if (showVaultCreateDialog) {
+        VaultPasswordDialog(
+            title = "Create Vault backup",
+            confirmLabel = "Continue",
+            requireConfirmation = true,
+            onDismiss = { showVaultCreateDialog = false },
+            onConfirm = { passwordText ->
+                showVaultCreateDialog = false
+                pendingVaultPassword = passwordText.toCharArray()
+                vaultCreateLauncher.launch("Daylog_Vault_$today.daylogvault")
+            }
+        )
+    }
+
+    if (showVaultRestoreDialog && pendingVaultBytes != null) {
+        VaultPasswordDialog(
+            title = "Enter Vault password",
+            confirmLabel = "Unlock backup",
+            requireConfirmation = false,
+            onDismiss = {
+                showVaultRestoreDialog = false
+                pendingVaultBytes = null
+            },
+            onConfirm = { passwordText ->
+                val bytes = pendingVaultBytes ?: return@VaultPasswordDialog
+                showVaultRestoreDialog = false
+                pendingVaultBytes = null
+                busy = true
+                viewModel.readVaultBackup(bytes, passwordText.toCharArray()) { result ->
+                    busy = false
+                    when (result) {
+                        is BackupValidation.Valid -> {
+                            pendingRestore = result.backup
+                            pendingPreview = result.preview
+                            restoreModeName = RestoreMode.MERGE.name
+                        }
+                        is BackupValidation.Invalid -> {
+                            status = false to ("This Vault backup can't be restored. " + result.errors.joinToString(" "))
+                        }
+                    }
+                }
             }
         )
     }
@@ -488,6 +593,106 @@ private fun RestoreModeRow(title: String, description: String, selected: Boolean
             Text(description, color = colors.muted, fontSize = 13.sp, lineHeight = 18.sp)
         }
     }
+}
+
+@Composable
+private fun VaultPasswordDialog(
+    title: String,
+    confirmLabel: String,
+    requireConfirmation: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    val colors = daylogColors()
+    var password by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+    var showConfirmation by remember { mutableStateOf(false) }
+    val mismatch = requireConfirmation && confirmation.isNotEmpty() && password != confirmation
+    val tooShort = password.length in 1..5
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        shape = RoundedCornerShape(20.dp),
+        title = { Text(title, color = Color.White) },
+        text = {
+            Column {
+                if (requireConfirmation) {
+                    Text(
+                        "Choose a password for this encrypted backup. If you forget it, the backup can never be restored — there is no recovery.",
+                        color = colors.muted, fontSize = 13.sp, lineHeight = 19.sp
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
+                PasswordField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = "Password",
+                    visible = showPassword,
+                    onToggleVisibility = { showPassword = !showPassword }
+                )
+                if (requireConfirmation) {
+                    Spacer(Modifier.height(12.dp))
+                    PasswordField(
+                        value = confirmation,
+                        onValueChange = { confirmation = it },
+                        label = "Confirm password",
+                        visible = showConfirmation,
+                        onToggleVisibility = { showConfirmation = !showConfirmation }
+                    )
+                }
+                if (mismatch) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Passwords do not match.", color = colors.danger, fontSize = 13.sp)
+                }
+                if (tooShort) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Use at least 6 characters.", color = colors.muted, fontSize = 13.sp)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(password) },
+                enabled = password.length >= 6 && (!requireConfirmation || password == confirmation)
+            ) { Text(confirmLabel, color = colors.accent) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = colors.muted) }
+        }
+    )
+}
+
+@Composable
+private fun PasswordField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    visible: Boolean,
+    onToggleVisibility: () -> Unit
+) {
+    val colors = daylogColors()
+    androidx.compose.material3.OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(label, color = colors.muted) },
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+        colors = daylogFieldColors(),
+        visualTransformation = if (visible) androidx.compose.ui.text.input.VisualTransformation.None
+            else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+        trailingIcon = {
+            IconButton(onClick = onToggleVisibility) {
+                Icon(
+                    if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                    contentDescription = if (visible) "Hide password" else "Show password",
+                    tint = colors.muted
+                )
+            }
+        }
+    )
 }
 
 @Composable
