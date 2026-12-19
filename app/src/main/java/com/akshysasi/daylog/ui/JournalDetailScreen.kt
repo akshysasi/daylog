@@ -48,6 +48,7 @@ fun JournalDetailScreen(viewModel: DaylogViewModel, date: String, onBack: () -> 
     var editing by remember(date) { mutableStateOf(false) }
     var editedText by remember(date) { mutableStateOf("") }
     var editedMoodName by remember(date) { mutableStateOf<String?>(null) }
+    var editedScoreValue by remember(date) { mutableStateOf(0) }
     var showDeleteConfirmation by remember(date) { mutableStateOf(false) }
     var loadSettled by remember(date) { mutableStateOf(false) }
 
@@ -91,14 +92,26 @@ fun JournalDetailScreen(viewModel: DaylogViewModel, date: String, onBack: () -> 
                     selected = com.akshysasi.daylog.data.Mood.fromName(editedMoodName),
                     onSelected = { editedMoodName = it?.name }
                 )
+                Spacer(Modifier.height(14.dp))
+                Text("EMOTIONAL SCORE · OPTIONAL", color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Spacer(Modifier.height(8.dp))
+                ScorePicker(
+                    selected = editedScoreValue.takeIf { it > 0 },
+                    onSelected = { editedScoreValue = it ?: 0 }
+                )
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     PrimaryButton(
                         text = "Save entry",
                         onClick = {
-                            viewModel.saveJournal(date, editedText, com.akshysasi.daylog.data.Mood.fromName(editedMoodName))
+                            viewModel.saveJournal(
+                                date, editedText,
+                                com.akshysasi.daylog.data.Mood.fromName(editedMoodName),
+                                emotionalScore = editedScoreValue.takeIf { it > 0 }
+                            )
                             editedText = ""
                             editedMoodName = null
+                            editedScoreValue = 0
                         },
                         enabled = editedText.isNotBlank()
                     )
@@ -118,6 +131,13 @@ fun JournalDetailScreen(viewModel: DaylogViewModel, date: String, onBack: () -> 
                     onSelected = { editedMoodName = it?.name }
                 )
                 Spacer(Modifier.height(14.dp))
+                Text("EMOTIONAL SCORE · OPTIONAL", color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Spacer(Modifier.height(8.dp))
+                ScorePicker(
+                    selected = editedScoreValue.takeIf { it > 0 },
+                    onSelected = { editedScoreValue = it ?: 0 }
+                )
+                Spacer(Modifier.height(14.dp))
                 OutlinedTextField(
                     value = editedText,
                     onValueChange = { editedText = it },
@@ -132,7 +152,11 @@ fun JournalDetailScreen(viewModel: DaylogViewModel, date: String, onBack: () -> 
                     TextButton(
                         onClick = {
                             if (editedText.isNotBlank()) {
-                                viewModel.saveJournal(date, editedText, com.akshysasi.daylog.data.Mood.fromName(editedMoodName))
+                                viewModel.saveJournal(
+                                    date, editedText,
+                                    com.akshysasi.daylog.data.Mood.fromName(editedMoodName),
+                                    emotionalScore = editedScoreValue.takeIf { it > 0 }
+                                )
                                 editing = false
                             }
                         },
@@ -152,6 +176,13 @@ fun JournalDetailScreen(viewModel: DaylogViewModel, date: String, onBack: () -> 
                         Spacer(Modifier.height(10.dp))
                         MoodMarker(current.mood)
                     }
+                    current.emotionalScore?.let { score ->
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Emotional score: $score/10 · ${scoreLabel(score)}",
+                            color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                        )
+                    }
                     Spacer(Modifier.height(24.dp))
                     SelectionContainer {
                         Text(current.text, color = Color.White.copy(alpha = 0.92f), fontSize = 17.sp, lineHeight = 28.sp)
@@ -161,7 +192,7 @@ fun JournalDetailScreen(viewModel: DaylogViewModel, date: String, onBack: () -> 
                 HorizontalDivider(color = colors.border)
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { editedText = current.text; editedMoodName = current.mood; editing = true }) { Text("Edit", color = colors.accent) }
+                    TextButton(onClick = { editedText = current.text; editedMoodName = current.mood; editedScoreValue = current.emotionalScore ?: 0; editing = true }) { Text("Edit", color = colors.accent) }
                     TextButton(onClick = { showDeleteConfirmation = true }) { Text("Delete", color = colors.danger) }
                 }
                 Spacer(Modifier.height(12.dp))

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -54,7 +55,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private enum class ReminderTarget { JOURNAL, ROUTINE }
+private enum class ReminderTarget { JOURNAL, ROUTINE, DAILY }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -160,6 +161,22 @@ fun SettingsScreen(viewModel: DaylogViewModel, onOpenDataManagement: () -> Unit 
             },
             onTimeClick = { pickerTarget = ReminderTarget.ROUTINE }
         )
+        Spacer(Modifier.height(10.dp))
+        ReminderRow(
+            title = "Daily check-in",
+            subtitle = "“Still waiting today: your diary, gratitude, routines.”",
+            enabled = settings.dailyReminderEnabled,
+            hour = settings.dailyReminderHour,
+            minute = settings.dailyReminderMinute,
+            onEnabledChange = { enabled ->
+                if (enabled) {
+                    enableWithPermission { viewModel.setDailyReminder(true, settings.dailyReminderHour, settings.dailyReminderMinute) }
+                } else {
+                    viewModel.setDailyReminder(false, settings.dailyReminderHour, settings.dailyReminderMinute)
+                }
+            },
+            onTimeClick = { pickerTarget = ReminderTarget.DAILY }
+        )
         if (permissionNote != null) {
             Spacer(Modifier.height(10.dp))
             Text(permissionNote!!, color = colors.muted, fontSize = 13.sp, lineHeight = 19.sp)
@@ -231,28 +248,48 @@ fun SettingsScreen(viewModel: DaylogViewModel, onOpenDataManagement: () -> Unit 
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Version", color = colors.muted, fontSize = 14.sp)
-                Text("0.4", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("0.6", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         Spacer(Modifier.height(32.dp))
     }
 
     pickerTarget?.let { target ->
-        val initialHour = if (target == ReminderTarget.JOURNAL) settings.journalReminderHour else settings.routineReminderHour
-        val initialMinute = if (target == ReminderTarget.JOURNAL) settings.journalReminderMinute else settings.routineReminderMinute
+        val initialHour = when (target) {
+            ReminderTarget.JOURNAL -> settings.journalReminderHour
+            ReminderTarget.ROUTINE -> settings.routineReminderHour
+            ReminderTarget.DAILY -> settings.dailyReminderHour
+        }
+        val initialMinute = when (target) {
+            ReminderTarget.JOURNAL -> settings.journalReminderMinute
+            ReminderTarget.ROUTINE -> settings.routineReminderMinute
+            ReminderTarget.DAILY -> settings.dailyReminderMinute
+        }
         val timeState = rememberTimePickerState(initialHour = initialHour, initialMinute = initialMinute, is24Hour = false)
         AlertDialog(
             onDismissRequest = { pickerTarget = null },
             containerColor = colors.surface,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-            title = { Text(if (target == ReminderTarget.JOURNAL) "Journal reminder time" else "Routine reminder time", color = Color.White) },
+            shape = RoundedCornerShape(20.dp),
+            title = {
+                Text(
+                    when (target) {
+                        ReminderTarget.JOURNAL -> "Journal reminder time"
+                        ReminderTarget.ROUTINE -> "Routine reminder time"
+                        ReminderTarget.DAILY -> "Daily check-in time"
+                    },
+                    color = Color.White
+                )
+            },
             text = { TimePicker(state = timeState) },
             confirmButton = {
                 TextButton(onClick = {
-                    if (target == ReminderTarget.JOURNAL) {
-                        viewModel.setJournalReminder(settings.journalReminderEnabled, timeState.hour, timeState.minute)
-                    } else {
-                        viewModel.setRoutineReminder(settings.routineReminderEnabled, timeState.hour, timeState.minute)
+                    when (target) {
+                        ReminderTarget.JOURNAL ->
+                            viewModel.setJournalReminder(settings.journalReminderEnabled, timeState.hour, timeState.minute)
+                        ReminderTarget.ROUTINE ->
+                            viewModel.setRoutineReminder(settings.routineReminderEnabled, timeState.hour, timeState.minute)
+                        ReminderTarget.DAILY ->
+                            viewModel.setDailyReminder(settings.dailyReminderEnabled, timeState.hour, timeState.minute)
                     }
                     pickerTarget = null
                 }) { Text("Set time", color = colors.accent) }

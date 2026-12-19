@@ -23,7 +23,10 @@ data class DaylogSettings(
     val routineReminderEnabled: Boolean = false,
     val routineReminderHour: Int = DEFAULT_ROUTINE_HOUR,
     val routineReminderMinute: Int = DEFAULT_ROUTINE_MINUTE,
-    val textAnalysisEnabled: Boolean = true
+    val textAnalysisEnabled: Boolean = true,
+    val dailyReminderEnabled: Boolean = false,
+    val dailyReminderHour: Int = DEFAULT_JOURNAL_HOUR,
+    val dailyReminderMinute: Int = DEFAULT_JOURNAL_MINUTE
 ) {
     companion object {
         const val DEFAULT_THEME = "NOIR"
@@ -51,11 +54,22 @@ class SettingsRepository(context: Context) {
                 routineReminderEnabled = prefs[KEY_ROUTINE_ENABLED] ?: false,
                 routineReminderHour = (prefs[KEY_ROUTINE_HOUR] ?: DaylogSettings.DEFAULT_ROUTINE_HOUR).coerceIn(0, 23),
                 routineReminderMinute = (prefs[KEY_ROUTINE_MINUTE] ?: DaylogSettings.DEFAULT_ROUTINE_MINUTE).coerceIn(0, 59),
-                textAnalysisEnabled = prefs[KEY_TEXT_ANALYSIS_ENABLED] ?: true
+                textAnalysisEnabled = prefs[KEY_TEXT_ANALYSIS_ENABLED] ?: true,
+                dailyReminderEnabled = prefs[KEY_DAILY_ENABLED] ?: false,
+                dailyReminderHour = (prefs[KEY_DAILY_HOUR] ?: DaylogSettings.DEFAULT_JOURNAL_HOUR).coerceIn(0, 23),
+                dailyReminderMinute = (prefs[KEY_DAILY_MINUTE] ?: DaylogSettings.DEFAULT_JOURNAL_MINUTE).coerceIn(0, 59)
             )
         }
 
     suspend fun settingsFirst(): DaylogSettings = settings.first()
+
+    suspend fun setDailyReminder(enabled: Boolean, hour: Int, minute: Int) {
+        dataStore.edit {
+            it[KEY_DAILY_ENABLED] = enabled
+            it[KEY_DAILY_HOUR] = hour.coerceIn(0, 23)
+            it[KEY_DAILY_MINUTE] = minute.coerceIn(0, 59)
+        }
+    }
 
     suspend fun setTextAnalysisEnabled(enabled: Boolean) {
         dataStore.edit { it[KEY_TEXT_ANALYSIS_ENABLED] = enabled }
@@ -101,6 +115,9 @@ class SettingsRepository(context: Context) {
             it[KEY_ROUTINE_HOUR] = settings.routineReminderHour.coerceIn(0, 23)
             it[KEY_ROUTINE_MINUTE] = settings.routineReminderMinute.coerceIn(0, 59)
             it[KEY_TEXT_ANALYSIS_ENABLED] = settings.textAnalysisEnabled
+            it[KEY_DAILY_ENABLED] = settings.dailyReminderEnabled
+            it[KEY_DAILY_HOUR] = settings.dailyReminderHour.coerceIn(0, 23)
+            it[KEY_DAILY_MINUTE] = settings.dailyReminderMinute.coerceIn(0, 59)
         }
     }
 
@@ -118,5 +135,8 @@ class SettingsRepository(context: Context) {
         val KEY_ROUTINE_MINUTE = intPreferencesKey("routine_reminder_minute")
         val KEY_LAST_BACKUP_AT = stringPreferencesKey("last_backup_at")
         val KEY_TEXT_ANALYSIS_ENABLED = booleanPreferencesKey("text_analysis_enabled")
+        val KEY_DAILY_ENABLED = booleanPreferencesKey("daily_reminder_enabled")
+        val KEY_DAILY_HOUR = intPreferencesKey("daily_reminder_hour")
+        val KEY_DAILY_MINUTE = intPreferencesKey("daily_reminder_minute")
     }
 }

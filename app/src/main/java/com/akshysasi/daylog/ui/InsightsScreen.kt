@@ -48,6 +48,7 @@ fun InsightsScreen(viewModel: DaylogViewModel) {
     val routines by viewModel.routines().collectAsState(initial = null)
     val completions by viewModel.allCompletions().collectAsState(initial = null)
     val reflections by viewModel.allReflections().collectAsState(initial = null)
+    val gratitudes by viewModel.gratitudeEntries().collectAsState(initial = null)
     val settings by viewModel.settings.collectAsState()
 
     Column(
@@ -59,7 +60,7 @@ fun InsightsScreen(viewModel: DaylogViewModel) {
         Text("A quiet look at your consistency.", color = colors.muted, fontSize = 15.sp, lineHeight = 22.sp)
         Spacer(Modifier.height(32.dp))
 
-        if (entries == null || routines == null || completions == null || reflections == null) {
+        if (entries == null || routines == null || completions == null || reflections == null || gratitudes == null) {
             Box(Modifier.fillMaxWidth().padding(vertical = 64.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = colors.accent)
             }
@@ -188,6 +189,89 @@ fun InsightsScreen(viewModel: DaylogViewModel) {
                 Text(
                     weekly.bestRoutineThisWeek?.let { "${it.title} · ${it.completedCount}" } ?: "—",
                     color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        val gratitudeImpact = remember(entries, gratitudes, today) {
+            GratitudeImpactCalculator.calculate(entries!!, gratitudes!!, today)
+        }
+
+        Spacer(Modifier.height(36.dp))
+        HorizontalDivider(color = colors.border)
+        Spacer(Modifier.height(24.dp))
+        SectionLabel("GRATITUDE IMPACT")
+        Spacer(Modifier.height(12.dp))
+        NoirCard(Modifier.fillMaxWidth()) {
+            val window30 = gratitudeImpact.last30Days
+            if (window30.pairedDays == 0) {
+                Text(
+                    "No paired days yet. Write a diary entry with an emotional score, then a gratitude entry with a score, and Daylog will compare them here.",
+                    color = colors.muted, fontSize = 14.sp, lineHeight = 20.sp
+                )
+            } else {
+                val avg = window30.averageDifference ?: 0.0
+                Text(
+                    "Across your last ${window30.pairedDays} valid sessions, your emotional score changed by an average of " +
+                        "${if (avg > 0) "+" else ""}${String.format(Locale.getDefault(), "%.1f", avg)} points after gratitude journaling.",
+                    color = Color.White.copy(alpha = 0.92f), fontSize = 15.sp, lineHeight = 22.sp
+                )
+                Spacer(Modifier.height(16.dp))
+                InsightStatRow("Average diary score (30d)", window30.averageDiaryScore?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: "—")
+                InsightStatRow("Average gratitude score (30d)", window30.averageGratitudeScore?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: "—")
+                InsightStatRow("Improved days", "${window30.improvedCount} (${window30.improvedPercent}%)")
+                InsightStatRow("Declined days", "${window30.declinedCount} (${window30.declinedPercent}%)")
+                InsightStatRow("Unchanged days", "${window30.unchangedCount} (${window30.unchangedPercent}%)")
+                InsightStatRow(
+                    "This week",
+                    gratitudeImpact.currentWeek.averageDifference?.let { "${if (it > 0) "+" else ""}${String.format(Locale.getDefault(), "%.1f", it)} avg" } ?: "—"
+                )
+                InsightStatRow(
+                    "This month",
+                    gratitudeImpact.currentMonth.averageDifference?.let { "${if (it > 0) "+" else ""}${String.format(Locale.getDefault(), "%.1f", it)} avg" } ?: "—"
+                )
+                if (gratitudeImpact.outOfOrderCount > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "${gratitudeImpact.outOfOrderCount} paired day(s) were recorded out of order (gratitude before diary) and are excluded above.",
+                        color = colors.faint, fontSize = 12.sp, lineHeight = 17.sp
+                    )
+                }
+
+                val recentPairs = gratitudeImpact.pairs.takeLast(14)
+                if (recentPairs.isNotEmpty()) {
+                    Spacer(Modifier.height(18.dp))
+                    HorizontalDivider(color = colors.border)
+                    Spacer(Modifier.height(14.dp))
+                    Text("Before (muted) and after (accent) · recent paired days", color = colors.muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth().height(76.dp), verticalAlignment = Alignment.Bottom) {
+                        recentPairs.forEach { pair ->
+                            Column(
+                                Modifier.weight(1f),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Bottom
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+                                    Box(
+                                        Modifier.width(8.dp).height((pair.diaryScore * 5).dp)
+                                            .background(colors.muted, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                                    )
+                                    Box(
+                                        Modifier.width(8.dp).height((pair.gratitudeScore * 5).dp)
+                                            .background(colors.accent, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                                    )
+                                }
+                                Spacer(Modifier.height(5.dp))
+                                Text(pair.date.dayOfMonth.toString(), color = colors.muted, fontSize = 9.sp)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "An observed pattern in your own recorded scores — not proof that gratitude caused any change, and not a medical assessment.",
+                    color = colors.faint, fontSize = 12.sp, lineHeight = 17.sp
                 )
             }
         }

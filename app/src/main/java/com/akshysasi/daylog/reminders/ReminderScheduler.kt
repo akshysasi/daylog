@@ -34,9 +34,11 @@ import java.util.concurrent.TimeUnit
 object ReminderScheduler {
     const val KIND_JOURNAL = "journal"
     const val KIND_ROUTINE = "routine"
+    const val KIND_DAILY = "daily"
 
     private const val JOURNAL_WORK = "daylog_journal_reminder"
     private const val ROUTINE_WORK = "daylog_routine_reminder"
+    private const val DAILY_WORK = "daylog_daily_reminder"
 
     fun scheduleJournal(context: Context, hour: Int, minute: Int) =
         schedule(context, KIND_JOURNAL, JOURNAL_WORK, hour, minute)
@@ -44,12 +46,19 @@ object ReminderScheduler {
     fun scheduleRoutine(context: Context, hour: Int, minute: Int) =
         schedule(context, KIND_ROUTINE, ROUTINE_WORK, hour, minute)
 
+    fun scheduleDaily(context: Context, hour: Int, minute: Int) =
+        schedule(context, KIND_DAILY, DAILY_WORK, hour, minute)
+
     fun cancelJournal(context: Context) {
         WorkManager.getInstance(context.applicationContext).cancelUniqueWork(JOURNAL_WORK)
     }
 
     fun cancelRoutine(context: Context) {
         WorkManager.getInstance(context.applicationContext).cancelUniqueWork(ROUTINE_WORK)
+    }
+
+    fun cancelDaily(context: Context) {
+        WorkManager.getInstance(context.applicationContext).cancelUniqueWork(DAILY_WORK)
     }
 
     private fun schedule(context: Context, kind: String, uniqueName: String, hour: Int, minute: Int) {
@@ -77,10 +86,10 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
         val minute = inputData.getInt(KEY_MINUTE, 0)
         ReminderNotifications.show(applicationContext, kind)
         // Reschedule the next daily occurrence.
-        if (kind == ReminderScheduler.KIND_ROUTINE) {
-            ReminderScheduler.scheduleRoutine(applicationContext, hour, minute)
-        } else {
-            ReminderScheduler.scheduleJournal(applicationContext, hour, minute)
+        when (kind) {
+            ReminderScheduler.KIND_ROUTINE -> ReminderScheduler.scheduleRoutine(applicationContext, hour, minute)
+            ReminderScheduler.KIND_DAILY -> ReminderScheduler.scheduleDaily(applicationContext, hour, minute)
+            else -> ReminderScheduler.scheduleJournal(applicationContext, hour, minute)
         }
         return Result.success()
     }
@@ -97,12 +106,17 @@ object ReminderNotifications {
     private const val JOURNAL_NOTIFICATION_ID = 1001
     private const val ROUTINE_NOTIFICATION_ID = 1002
 
-    fun show(context: Context, kind: String) {
+    suspend fun show(context: Context, kind: String) {
         val appContext = context.applicationContext
         ensureChannel(appContext)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
+
+        if (kind == ReminderScheduler.KIND_DAILY) {
+            showDaily(appContext)
+            return
+        }
 
         val (title, body, notificationId) = if (kind == ReminderScheduler.KIND_ROUTINE) {
             Triple("Small steps matter.", "Have you completed today's routines?", ROUTINE_NOTIFICATION_ID)
@@ -130,6 +144,55 @@ object ReminderNotifications {
             .setAutoCancel(true)
             .build()
         NotificationManagerCompat.from(appContext).notify(notificationId, notification)
+    }
+
+    private const val DAILY_NOTIFICATION_ID = 1003
+
+    /** Daily check-in: summarises what is still waiting today, from live Room data. */
+    private suspend fun showDaily(context: Context) {
+        val database = com.akshysasi.daylog.data.DaylogDatabase.get(context)
+        val todayIso = java.time.LocalDate.now().toString()
+        val diaryDone = database.journalDao().getAll().any { it.date == todayIso }
+        val gratitudeDone = database.gratitudeDao().getAll().any { it.date == todayIso }
+        val routines = database.routineDao().getAllRoutines()
+        val completedToday = database.routineDao().getAllCompletions()
+            .filter { it.completed && it.date == todayIso }
+            .map { it.routineId }
+            .count { id -> routines.any { it.id == id } }
+        val waiting = mutableListOf<String>()
+        if (!diaryDone) waiting.add("today's diary")
+        if (!gratitudeDone) waiting.add("your gratitude entry")
+        if (completedToday < routines.size) waiting.add("${routines.size - completedToday} routine(s)")
+
+        val body = if (waiting.isEmpty()) {
+            "Everything is done for today. Well kept."
+        } else {
+            "Still waiting today: " + waiting.joinToString(", ") + "."
+        }
+        notify(context, "A quiet moment is waiting.", body, DAILY_NOTIFICATION_ID, ReminderScheduler.KIND_DAILY)
+    }
+
+    private fun notify(context: Context, title: String, body: String, notificationId: Int, kind: String) {
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            data = "daylog://reminder/$kind".toUri()
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(context).notify(notificationId, notification)
     }
 
     private fun ensureChannel(context: Context) {

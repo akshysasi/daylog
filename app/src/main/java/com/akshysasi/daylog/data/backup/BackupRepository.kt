@@ -18,7 +18,11 @@ data class RestoreOutcome(
     val completionsSkipped: Int,
     val settingsApplied: DaylogSettings?,
     val reflectionsInserted: Int = 0,
-    val goalsInserted: Int = 0
+    val goalsInserted: Int = 0,
+    val gratitudesInserted: Int = 0,
+    val dreamsInserted: Int = 0,
+    val musicInserted: Int = 0,
+    val vocabularyInserted: Int = 0
 )
 
 class BackupException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -39,6 +43,12 @@ class BackupRepository(
         val reflections = database.reflectionDao().getAll()
         val goals = database.goalDao().getAll()
         val links = database.goalDao().getAllLinks()
+        val gratitudes = database.gratitudeDao().getAll()
+        val dreams = database.dreamDao().getAll()
+        val music = database.musicDao().getAll()
+        val vocabulary = database.vocabularyDao().getAll()
+        val bookmarks = database.wisdomDao().getAll()
+        val personReflections = database.personDao().getAll()
         DaylogBackupFile(
             app = DaylogVault.APP_ID,
             backupVersion = DaylogVault.CURRENT_BACKUP_VERSION,
@@ -51,7 +61,13 @@ class BackupRepository(
                 settings = settings.toBackupSettings(),
                 reflectionResponses = reflections.map { it.toBackupResponse() },
                 goals = goals.map { it.toBackupGoal() },
-                goalRoutineLinks = links.map { it.toBackupLink() }
+                goalRoutineLinks = links.map { it.toBackupLink() },
+                gratitudeEntries = gratitudes.map { it.toBackupGratitude() },
+                dreams = dreams.map { it.toBackupDream() },
+                musicEntries = music.map { it.toBackupMusic() },
+                vocabularyEntries = vocabulary.map { it.toBackupVocabulary() },
+                wisdomBookmarks = bookmarks.map { it.toBackupBookmark() },
+                personReflections = personReflections.map { it.toBackupPersonReflection() }
             )
         )
     }
@@ -81,6 +97,12 @@ class BackupRepository(
                 database.goalDao().deleteAllLinks()
                 database.goalDao().deleteAllGoals()
                 database.reflectionDao().deleteAllReflections()
+                database.gratitudeDao().deleteAll()
+                database.dreamDao().deleteAll()
+                database.musicDao().deleteAll()
+                database.vocabularyDao().deleteAll()
+                database.wisdomDao().deleteAll()
+                database.personDao().deleteAll()
                 database.routineDao().deleteAllRoutines()
                 database.journalDao().deleteAll()
             }
@@ -92,6 +114,13 @@ class BackupRepository(
                 if (mode == RestoreMode.REPLACE) emptyList() else database.reflectionDao().getAll()
             val existingGoals = if (mode == RestoreMode.REPLACE) emptyList() else database.goalDao().getAll()
             val existingLinks = if (mode == RestoreMode.REPLACE) emptyList() else database.goalDao().getAllLinks()
+            val existingGratitudes = if (mode == RestoreMode.REPLACE) emptyList() else database.gratitudeDao().getAll()
+            val existingDreams = if (mode == RestoreMode.REPLACE) emptyList() else database.dreamDao().getAll()
+            val existingMusic = if (mode == RestoreMode.REPLACE) emptyList() else database.musicDao().getAll()
+            val existingVocabulary = if (mode == RestoreMode.REPLACE) emptyList() else database.vocabularyDao().getAll()
+            val existingBookmarks = if (mode == RestoreMode.REPLACE) emptyList() else database.wisdomDao().getAll()
+            val existingPersonReflections =
+                if (mode == RestoreMode.REPLACE) emptyList() else database.personDao().getAll()
 
             val plan = RestorePlanner.plan(
                 mode = mode,
@@ -102,7 +131,13 @@ class BackupRepository(
                 nowMillis = System.currentTimeMillis(),
                 existingReflections = existingReflections,
                 existingGoals = existingGoals,
-                existingLinks = existingLinks
+                existingLinks = existingLinks,
+                existingGratitudes = existingGratitudes,
+                existingDreams = existingDreams,
+                existingMusic = existingMusic,
+                existingVocabulary = existingVocabulary,
+                existingBookmarks = existingBookmarks,
+                existingPersonReflections = existingPersonReflections
             )
 
             plan.routinesToInsert.forEach { routine ->
@@ -126,6 +161,30 @@ class BackupRepository(
             plan.linksToInsert.forEach { link ->
                 database.goalDao().insertLink(link)
             }
+            plan.gratitudesToInsert.forEach { entry ->
+                val insertedId = database.gratitudeDao().insert(entry)
+                check(insertedId == entry.id) { "Gratitude insert returned unexpected id $insertedId (expected ${entry.id})." }
+            }
+            plan.dreamsToInsert.forEach { entry ->
+                val insertedId = database.dreamDao().insert(entry)
+                check(insertedId == entry.id) { "Dream insert returned unexpected id $insertedId (expected ${entry.id})." }
+            }
+            plan.musicToInsert.forEach { entry ->
+                val insertedId = database.musicDao().insert(entry)
+                check(insertedId == entry.id) { "Music insert returned unexpected id $insertedId (expected ${entry.id})." }
+            }
+            plan.vocabularyToInsert.forEach { entry ->
+                val insertedId = database.vocabularyDao().insert(entry)
+                check(insertedId == entry.id) { "Vocabulary insert returned unexpected id $insertedId (expected ${entry.id})." }
+            }
+            plan.bookmarksToInsert.forEach { entry ->
+                val insertedId = database.wisdomDao().upsert(entry)
+                check(insertedId == entry.id) { "Wisdom bookmark insert returned unexpected id $insertedId (expected ${entry.id})." }
+            }
+            plan.personReflectionsToInsert.forEach { entry ->
+                val insertedId = database.personDao().insert(entry)
+                check(insertedId == entry.id) { "Person reflection insert returned unexpected id $insertedId (expected ${entry.id})." }
+            }
 
             outcome = RestoreOutcome(
                 entriesInserted = plan.entriesToInsert.size,
@@ -135,7 +194,11 @@ class BackupRepository(
                 completionsSkipped = plan.completionsSkipped,
                 settingsApplied = null,
                 reflectionsInserted = plan.reflectionsToInsert.size,
-                goalsInserted = plan.goalsToInsert.size
+                goalsInserted = plan.goalsToInsert.size,
+                gratitudesInserted = plan.gratitudesToInsert.size,
+                dreamsInserted = plan.dreamsToInsert.size,
+                musicInserted = plan.musicToInsert.size,
+                vocabularyInserted = plan.vocabularyToInsert.size
             )
         }
 
@@ -173,6 +236,12 @@ class BackupRepository(
             database.goalDao().deleteAllLinks()
             database.goalDao().deleteAllGoals()
             database.reflectionDao().deleteAllReflections()
+            database.gratitudeDao().deleteAll()
+            database.dreamDao().deleteAll()
+            database.musicDao().deleteAll()
+            database.vocabularyDao().deleteAll()
+            database.wisdomDao().deleteAll()
+            database.personDao().deleteAll()
             database.routineDao().deleteAllRoutines()
             database.journalDao().deleteAll()
         }

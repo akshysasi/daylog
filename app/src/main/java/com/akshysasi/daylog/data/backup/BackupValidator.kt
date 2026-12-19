@@ -16,7 +16,11 @@ data class BackupPreview(
     val completionCount: Int,
     val settingsIncluded: Boolean,
     val reflectionCount: Int = 0,
-    val goalCount: Int = 0
+    val goalCount: Int = 0,
+    val gratitudeCount: Int = 0,
+    val dreamCount: Int = 0,
+    val musicCount: Int = 0,
+    val vocabularyCount: Int = 0
 )
 
 sealed interface BackupValidation {
@@ -88,6 +92,7 @@ object BackupValidator {
             }
             val updatedAt = entry.updatedAt
             if (updatedAt != null && updatedAt < 0) errors += "$label has an invalid updated-at timestamp."
+            validateScorePair(label, entry.emotionalScore, entry.emotionalScoreAt, errors)
         }
 
         val routineIds = mutableSetOf<Long>()
@@ -181,6 +186,100 @@ object BackupValidator {
             }
         }
 
+        // v0.6 activity sections (optional in file so older backups stay valid).
+        val gratitudeDates = mutableSetOf<String>()
+        val gratitudeIds = mutableSetOf<Long>()
+        data.gratitudeEntries.orEmpty().forEachIndexed { index, entry ->
+            val label = "Gratitude entry ${index + 1}"
+            val id = entry.id
+            if (id == null || id <= 0) errors += "$label has a missing or invalid identifier."
+            else if (!gratitudeIds.add(id)) errors += "Duplicate gratitude entry identifier $id."
+            val date = entry.date
+            if (date == null || parseDate(date) == null) errors += "$label has an invalid date."
+            else if (!gratitudeDates.add(date)) errors += "Duplicate gratitude entry for date $date."
+            if (entry.promptId.isNullOrBlank()) errors += "$label is missing its prompt identifier."
+            if (entry.promptText.isNullOrBlank()) errors += "$label is missing its prompt text."
+            if (entry.responseText == null) errors += "$label is missing its response text."
+            validateScorePair(label, entry.emotionalScore, entry.emotionalScoreAt, errors)
+            checkTimestamp(label, entry.createdAt, errors)
+            checkTimestamp(label, entry.updatedAt, errors)
+        }
+
+        val dreamIds = mutableSetOf<Long>()
+        data.dreams.orEmpty().forEachIndexed { index, dream ->
+            val label = "Dream ${index + 1}"
+            val id = dream.id
+            if (id == null || id <= 0) errors += "$label has a missing or invalid identifier."
+            else if (!dreamIds.add(id)) errors += "Duplicate dream identifier $id."
+            if (dream.title.isNullOrBlank()) errors += "$label is missing its title."
+            if (dream.description == null) errors += "$label is missing its description."
+            val date = dream.date
+            if (date == null || parseDate(date) == null) errors += "$label has an invalid date."
+            checkTimestamp(label, dream.createdAt, errors)
+            checkTimestamp(label, dream.updatedAt, errors)
+        }
+
+        val musicIds = mutableSetOf<Long>()
+        data.musicEntries.orEmpty().forEachIndexed { index, music ->
+            val label = "Music entry ${index + 1}"
+            val id = music.id
+            if (id == null || id <= 0) errors += "$label has a missing or invalid identifier."
+            else if (!musicIds.add(id)) errors += "Duplicate music entry identifier $id."
+            if (music.title.isNullOrBlank()) errors += "$label is missing its title."
+            if (music.artist.isNullOrBlank()) errors += "$label is missing its artist."
+            val date = music.date
+            if (date == null || parseDate(date) == null) errors += "$label has an invalid date."
+            val score = music.emotionalScore
+            if (score != null && score !in 1..10) errors += "$label has an emotional score out of range."
+            checkTimestamp(label, music.createdAt, errors)
+            checkTimestamp(label, music.updatedAt, errors)
+        }
+
+        val vocabularyIds = mutableSetOf<Long>()
+        data.vocabularyEntries.orEmpty().forEachIndexed { index, vocab ->
+            val label = "Vocabulary entry ${index + 1}"
+            val id = vocab.id
+            if (id == null || id <= 0) errors += "$label has a missing or invalid identifier."
+            else if (!vocabularyIds.add(id)) errors += "Duplicate vocabulary entry identifier $id."
+            if (vocab.word.isNullOrBlank()) errors += "$label is missing its word."
+            if (vocab.definition.isNullOrBlank()) errors += "$label is missing its definition."
+            checkTimestamp(label, vocab.createdAt, errors)
+            checkTimestamp(label, vocab.updatedAt, errors)
+        }
+
+        val bookmarkIds = mutableSetOf<Long>()
+        val bookmarkWisdomIds = mutableSetOf<String>()
+        data.wisdomBookmarks.orEmpty().forEachIndexed { index, bookmark ->
+            val label = "Wisdom bookmark ${index + 1}"
+            val id = bookmark.id
+            if (id == null || id <= 0) errors += "$label has a missing or invalid identifier."
+            else if (!bookmarkIds.add(id)) errors += "Duplicate wisdom bookmark identifier $id."
+            val wisdomId = bookmark.wisdomId
+            if (wisdomId.isNullOrBlank()) errors += "$label is missing its wisdom identifier."
+            else if (!bookmarkWisdomIds.add(wisdomId)) errors += "Duplicate wisdom bookmark for $wisdomId."
+            checkTimestamp(label, bookmark.createdAt, errors)
+            checkTimestamp(label, bookmark.updatedAt, errors)
+        }
+
+        val personIds = mutableSetOf<Long>()
+        val personKeys = mutableSetOf<Pair<String, String>>()
+        data.personReflections.orEmpty().forEachIndexed { index, reflection ->
+            val label = "Person reflection ${index + 1}"
+            val id = reflection.id
+            if (id == null || id <= 0) errors += "$label has a missing or invalid identifier."
+            else if (!personIds.add(id)) errors += "Duplicate person reflection identifier $id."
+            val personId = reflection.personId
+            val weekStart = reflection.weekStartDate
+            if (personId.isNullOrBlank()) errors += "$label is missing its person identifier."
+            if (weekStart == null || parseDate(weekStart) == null) errors += "$label has an invalid week date."
+            if (reflection.reflectionText == null) errors += "$label is missing its reflection text."
+            if (personId != null && weekStart != null && !personKeys.add(personId to weekStart)) {
+                errors += "Duplicate person reflection for $personId in week $weekStart."
+            }
+            checkTimestamp(label, reflection.createdAt, errors)
+            checkTimestamp(label, reflection.updatedAt, errors)
+        }
+
         data.settings?.let { settings ->
             val theme = settings.themeName
             if (theme != null && DaylogThemeChoice.entries.none { it.name.equals(theme, ignoreCase = true) }) {
@@ -193,6 +292,8 @@ object BackupValidator {
             checkRange("Journal reminder minute", settings.journalReminderMinute, 0..59)
             checkRange("Routine reminder hour", settings.routineReminderHour, 0..23)
             checkRange("Routine reminder minute", settings.routineReminderMinute, 0..59)
+            checkRange("Daily reminder hour", settings.dailyReminderHour, 0..23)
+            checkRange("Daily reminder minute", settings.dailyReminderMinute, 0..59)
         }
 
         return if (errors.isEmpty()) {
@@ -205,12 +306,27 @@ object BackupValidator {
                     completionCount = completions.orEmpty().size,
                     settingsIncluded = data.settings != null,
                     reflectionCount = data.reflectionResponses.orEmpty().size,
-                    goalCount = data.goals.orEmpty().size
+                    goalCount = data.goals.orEmpty().size,
+                    gratitudeCount = data.gratitudeEntries.orEmpty().size,
+                    dreamCount = data.dreams.orEmpty().size,
+                    musicCount = data.musicEntries.orEmpty().size,
+                    vocabularyCount = data.vocabularyEntries.orEmpty().size
                 )
             )
         } else {
             BackupValidation.Invalid(errors)
         }
+    }
+
+    private fun validateScorePair(label: String, score: Int?, scoreAt: Long?, errors: MutableList<String>) {
+        if (score != null && score !in 1..10) errors += "$label has an emotional score out of range."
+        if (score != null && scoreAt == null) errors += "$label has an emotional score without a timestamp."
+        if (score == null && scoreAt != null) errors += "$label has an emotional score timestamp without a score."
+        if (scoreAt != null && scoreAt < 0) errors += "$label has an invalid emotional score timestamp."
+    }
+
+    private fun checkTimestamp(label: String, value: Long?, errors: MutableList<String>) {
+        if (value != null && value < 0) errors += "$label has an invalid timestamp."
     }
 
     private fun parseDate(value: String): LocalDate? = try {

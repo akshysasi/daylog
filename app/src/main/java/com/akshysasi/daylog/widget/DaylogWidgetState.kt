@@ -12,12 +12,20 @@ data class DaylogWidgetState(
     val completedCount: Int,
     val totalCount: Int,
     val percent: Int,
-    val routines: List<WidgetRoutineUi>
+    val routines: List<WidgetRoutineUi>,
+    val gratitudeDoneToday: Boolean = false,
+    val wisdomSnippet: String = ""
 )
 
 /** Pure widget state derivation from Room data (shared shape with the app screens). */
 object DaylogWidgetStateBuilder {
-    fun build(routines: List<Routine>, completions: List<RoutineCompletion>, today: LocalDate): DaylogWidgetState {
+    fun build(
+        routines: List<Routine>,
+        completions: List<RoutineCompletion>,
+        today: LocalDate,
+        gratitudeDoneToday: Boolean = false,
+        wisdomSnippet: String = ""
+    ): DaylogWidgetState {
         val todayIso = today.toString()
         val completedIds = completions
             .filter { it.completed && it.date == todayIso }
@@ -33,7 +41,9 @@ object DaylogWidgetStateBuilder {
             completedCount = uiRoutines.count { it.completed },
             totalCount = routines.size,
             percent = percent,
-            routines = uiRoutines
+            routines = uiRoutines,
+            gratitudeDoneToday = gratitudeDoneToday,
+            wisdomSnippet = wisdomSnippet
         )
     }
 }

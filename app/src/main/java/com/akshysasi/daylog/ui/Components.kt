@@ -123,6 +123,48 @@ fun MoodPicker(selected: Mood?, onSelected: (Mood?) -> Unit) {
     }
 }
 
+/** 1–10 emotional score picker; tapping the selected value clears it (scores are optional). */
+@Composable
+fun ScorePicker(selected: Int?, onSelected: (Int?) -> Unit) {
+    val colors = daylogColors()
+    Column {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            (1..10).forEach { value ->
+                val isSelected = selected == value
+                Surface(
+                    onClick = { onSelected(if (isSelected) null else value) },
+                    color = if (isSelected) colors.accent else colors.surface,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, if (isSelected) colors.accent else colors.border),
+                    modifier = Modifier.weight(1f).height(38.dp)
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            value.toString(),
+                            color = if (isSelected) colors.onAccent else colors.muted,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            selected?.let { scoreLabel(it) } ?: "1–2 Very low · 3–4 Low · 5–6 Neutral · 7–8 Good · 9–10 Excellent",
+            color = colors.faint, fontSize = 11.sp
+        )
+    }
+}
+
+fun scoreLabel(score: Int): String = when (score) {
+    in 1..2 -> "Very low"
+    in 3..4 -> "Low"
+    in 5..6 -> "Neutral"
+    in 7..8 -> "Good"
+    else -> "Excellent"
+}
+
 /** Small "dot + label" mood marker for history cards and the detail screen. */
 @Composable
 fun MoodMarker(moodName: String?) {

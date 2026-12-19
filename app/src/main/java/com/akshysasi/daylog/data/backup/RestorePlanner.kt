@@ -1,11 +1,17 @@
 package com.akshysasi.daylog.data.backup
 
+import com.akshysasi.daylog.data.DreamEntry
 import com.akshysasi.daylog.data.Goal
 import com.akshysasi.daylog.data.GoalRoutineLink
+import com.akshysasi.daylog.data.GratitudeEntry
 import com.akshysasi.daylog.data.JournalEntry
+import com.akshysasi.daylog.data.MusicEntry
+import com.akshysasi.daylog.data.PersonReflection
 import com.akshysasi.daylog.data.ReflectionResponse
 import com.akshysasi.daylog.data.Routine
 import com.akshysasi.daylog.data.RoutineCompletion
+import com.akshysasi.daylog.data.VocabularyEntry
+import com.akshysasi.daylog.data.WisdomBookmark
 
 enum class RestoreMode { MERGE, REPLACE }
 
@@ -22,7 +28,14 @@ data class RestorePlan(
     val reflectionsSkipped: Int = 0,
     val goalsToInsert: List<Goal> = emptyList(),
     val goalsSkipped: Int = 0,
-    val linksToInsert: List<GoalRoutineLink> = emptyList()
+    val linksToInsert: List<GoalRoutineLink> = emptyList(),
+    val gratitudesToInsert: List<GratitudeEntry> = emptyList(),
+    val gratitudesSkipped: Int = 0,
+    val dreamsToInsert: List<DreamEntry> = emptyList(),
+    val musicToInsert: List<MusicEntry> = emptyList(),
+    val vocabularyToInsert: List<VocabularyEntry> = emptyList(),
+    val bookmarksToInsert: List<WisdomBookmark> = emptyList(),
+    val personReflectionsToInsert: List<PersonReflection> = emptyList()
 )
 
 /**
@@ -51,7 +64,13 @@ object RestorePlanner {
         nowMillis: Long,
         existingReflections: List<ReflectionResponse> = emptyList(),
         existingGoals: List<Goal> = emptyList(),
-        existingLinks: List<GoalRoutineLink> = emptyList()
+        existingLinks: List<GoalRoutineLink> = emptyList(),
+        existingGratitudes: List<GratitudeEntry> = emptyList(),
+        existingDreams: List<DreamEntry> = emptyList(),
+        existingMusic: List<MusicEntry> = emptyList(),
+        existingVocabulary: List<VocabularyEntry> = emptyList(),
+        existingBookmarks: List<WisdomBookmark> = emptyList(),
+        existingPersonReflections: List<PersonReflection> = emptyList()
     ): RestorePlan {
         val data = checkNotNull(backup.data) { "Backup has no data section." }
         val backupEntries = data.journalEntries.orEmpty().map { it.toEntity(nowMillis) }
@@ -169,6 +188,58 @@ object RestorePlanner {
             linksToInsert.add(GoalRoutineLink(goalId = goalId, routineId = mappedRoutineId))
         }
 
+        // Activity sections (v0.6). Merge preserves existing rows: gratitude by
+        // unique date, everything else by id (and wisdom/person natural keys).
+        val effGratitudes = if (mode == RestoreMode.REPLACE) emptyList() else existingGratitudes
+        val effDreams = if (mode == RestoreMode.REPLACE) emptyList() else existingDreams
+        val effMusic = if (mode == RestoreMode.REPLACE) emptyList() else existingMusic
+        val effVocabulary = if (mode == RestoreMode.REPLACE) emptyList() else existingVocabulary
+        val effBookmarks = if (mode == RestoreMode.REPLACE) emptyList() else existingBookmarks
+        val effPersonReflections = if (mode == RestoreMode.REPLACE) emptyList() else existingPersonReflections
+
+        val gratitudeDates = effGratitudes.map { it.date }.toMutableSet()
+        val gratitudeTakenIds = effGratitudes.map { it.id }.toMutableSet()
+        var gratitudeNextId = (gratitudeTakenIds.maxOrNull() ?: 0L) + 1
+        val gratitudesToInsert = mutableListOf<GratitudeEntry>()
+        var gratitudesSkipped = 0
+        data.gratitudeEntries.orEmpty().forEach { backupEntry ->
+            val entity = backupEntry.toEntity(nowMillis)
+            if (entity.date in gratitudeDates) {
+                gratitudesSkipped++
+            } else {
+                gratitudeDates.add(entity.date)
+                val finalId = if (entity.id !in gratitudeTakenIds) {
+                    gratitudeTakenIds.add(entity.id); entity.id
+                } else {
+                    while (gratitudeNextId in gratitudeTakenIds) gratitudeNextId++
+                    gratitudeTakenIds.add(gratitudeNextId); gratitudeNextId++
+                }
+                gratitudesToInsert.add(if (finalId == entity.id) entity else entity.copy(id = finalId))
+            }
+        }
+
+        fun <T> mergeById(
+            existing: List<T>,
+            idOf: (T) -> Long,
+            incoming: List<T>
+        ): List<T> {
+            val taken = existing.map(idOf).toMutableSet()
+            return incoming.filter { taken.add(idOf(it)) }
+        }
+
+        val dreamsToInsert = mergeById(effDreams, { it.id }, data.dreams.orEmpty().map { it.toEntity(nowMillis) })
+        val musicToInsert = mergeById(effMusic, { it.id }, data.musicEntries.orEmpty().map { it.toEntity(nowMillis) })
+        val vocabularyToInsert = mergeById(effVocabulary, { it.id }, data.vocabularyEntries.orEmpty().map { it.toEntity(nowMillis) })
+
+        val existingBookmarkWisdomIds = effBookmarks.map { it.wisdomId }.toSet()
+        val bookmarksToInsert = mergeById(effBookmarks, { it.id }, data.wisdomBookmarks.orEmpty().map { it.toEntity(nowMillis) })
+            .filter { it.wisdomId !in existingBookmarkWisdomIds }
+
+        val existingPersonKeys = effPersonReflections.map { it.personId to it.weekStartDate }.toSet()
+        val personReflectionsToInsert = mergeById(
+            effPersonReflections, { it.id }, data.personReflections.orEmpty().map { it.toEntity(nowMillis) }
+        ).filter { (it.personId to it.weekStartDate) !in existingPersonKeys }
+
         return RestorePlan(
             entriesToInsert = entriesToInsert,
             entriesSkipped = entriesSkipped,
@@ -180,7 +251,14 @@ object RestorePlanner {
             reflectionsSkipped = reflectionsSkipped,
             goalsToInsert = goalsToInsert,
             goalsSkipped = goalsSkipped,
-            linksToInsert = linksToInsert
+            linksToInsert = linksToInsert,
+            gratitudesToInsert = gratitudesToInsert,
+            gratitudesSkipped = gratitudesSkipped,
+            dreamsToInsert = dreamsToInsert,
+            musicToInsert = musicToInsert,
+            vocabularyToInsert = vocabularyToInsert,
+            bookmarksToInsert = bookmarksToInsert,
+            personReflectionsToInsert = personReflectionsToInsert
         )
     }
 }

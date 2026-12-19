@@ -55,4 +55,13 @@ object PromptSelector {
         val ordered = orderedCandidates(recentPromptIds, date)
         return ordered[Math.floorMod(offset, ordered.size)]
     }
+
+    /** Same deterministic rotation for any prompt-like catalog (used by Gratitude). */
+    fun <T> rotate(catalog: List<T>, idOf: (T) -> String, recentIds: List<String>, date: LocalDate): List<T> {
+        val excluded = recentIds.toSet()
+        var candidates = catalog.filter { idOf(it) !in excluded }
+        if (candidates.isEmpty()) candidates = catalog
+        val start = Math.floorMod(date.toEpochDay() * 7 + 3, candidates.size.toLong()).toInt()
+        return candidates.drop(start) + candidates.take(start)
+    }
 }

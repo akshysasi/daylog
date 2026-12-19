@@ -68,10 +68,13 @@ class DaylogWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appContext = context.applicationContext
         val database = DaylogDatabase.get(appContext)
+        val today = LocalDate.now()
         val state = DaylogWidgetStateBuilder.build(
             routines = database.routineDao().getAllRoutines(),
             completions = database.routineDao().getAllCompletions(),
-            today = LocalDate.now()
+            today = today,
+            gratitudeDoneToday = database.gratitudeDao().getAll().any { it.date == today.toString() },
+            wisdomSnippet = com.akshysasi.daylog.data.wisdom.WisdomCatalog.forDate(today).text
         )
         provideContent { DaylogWidgetContent(state) }
     }
@@ -121,7 +124,20 @@ private fun DaylogWidgetContent(state: DaylogWidgetState) {
                 ) {}
             }
         }
-        Spacer(GlanceModifier.height(10.dp))
+        Spacer(GlanceModifier.height(6.dp))
+        Text(
+            if (state.gratitudeDoneToday) "Gratitude ✓ done today" else "Gratitude — not yet today",
+            style = TextStyle(color = ColorProvider(if (state.gratitudeDoneToday) WidgetColors.Accent else WidgetColors.Muted), fontSize = 11.sp)
+        )
+        if (state.wisdomSnippet.isNotBlank()) {
+            Spacer(GlanceModifier.height(6.dp))
+            Text(
+                "“${state.wisdomSnippet}”",
+                style = TextStyle(color = ColorProvider(WidgetColors.Muted), fontSize = 11.sp, fontStyle = androidx.glance.text.FontStyle.Italic),
+                maxLines = 2
+            )
+        }
+        Spacer(GlanceModifier.height(8.dp))
 
         if (state.routines.isEmpty()) {
             Text("No routines yet", style = TextStyle(color = ColorProvider(WidgetColors.Muted), fontSize = 12.sp))

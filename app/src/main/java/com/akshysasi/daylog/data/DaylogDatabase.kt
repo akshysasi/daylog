@@ -10,7 +10,9 @@ data class JournalEntry(
     @PrimaryKey val date: String,
     val text: String,
     val updatedAt: Long = System.currentTimeMillis(),
-    val mood: String? = null
+    val mood: String? = null,
+    val emotionalScore: Int? = null,
+    val emotionalScoreAt: Long? = null
 )
 
 @Entity(tableName = "routines")
@@ -87,6 +89,56 @@ private val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+private val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // v0.6: diary emotional score (nullable; existing entries keep null)
+        // plus gratitude, dreams, music, vocabulary, wisdom and person tables.
+        // New tables only except the two nullable ALTERs; existing rows untouched.
+        db.execSQL("ALTER TABLE journal_entries ADD COLUMN emotionalScore INTEGER")
+        db.execSQL("ALTER TABLE journal_entries ADD COLUMN emotionalScoreAt INTEGER")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `gratitude_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`date` TEXT NOT NULL, `promptId` TEXT NOT NULL, `promptText` TEXT NOT NULL, " +
+                "`responseText` TEXT NOT NULL, `emotionalScore` INTEGER, `emotionalScoreAt` INTEGER, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)"
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_gratitude_entries_date` ON `gratitude_entries` (`date`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `dreams` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`title` TEXT NOT NULL, `description` TEXT NOT NULL, `date` TEXT NOT NULL, " +
+                "`emotions` TEXT NOT NULL, `tags` TEXT NOT NULL, `interpretation` TEXT NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `music_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`title` TEXT NOT NULL, `artist` TEXT NOT NULL, `album` TEXT, `artworkUrl` TEXT, " +
+                "`date` TEXT NOT NULL, `emotionalScore` INTEGER, `feeling` TEXT, `notes` TEXT NOT NULL, " +
+                "`favourite` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `vocabulary_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`word` TEXT NOT NULL, `definition` TEXT NOT NULL, `exampleSentence` TEXT, " +
+                "`language` TEXT NOT NULL, `pronunciation` TEXT, `notes` TEXT NOT NULL, " +
+                "`favourite` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `wisdom_bookmarks` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`wisdomId` TEXT NOT NULL, `reflectionText` TEXT, `isFavourite` INTEGER NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)"
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_wisdom_bookmarks_wisdomId` ON `wisdom_bookmarks` (`wisdomId`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `person_reflections` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`personId` TEXT NOT NULL, `weekStartDate` TEXT NOT NULL, `reflectionText` TEXT NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_person_reflections_personId_weekStartDate` " +
+                "ON `person_reflections` (`personId`, `weekStartDate`)"
+        )
+    }
+}
+
 @Database(
     entities = [
         JournalEntry::class,
@@ -94,9 +146,15 @@ private val MIGRATION_2_3 = object : Migration(2, 3) {
         RoutineCompletion::class,
         Goal::class,
         GoalRoutineLink::class,
-        ReflectionResponse::class
+        ReflectionResponse::class,
+        GratitudeEntry::class,
+        DreamEntry::class,
+        MusicEntry::class,
+        VocabularyEntry::class,
+        WisdomBookmark::class,
+        PersonReflection::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class DaylogDatabase : RoomDatabase() {
@@ -104,11 +162,17 @@ abstract class DaylogDatabase : RoomDatabase() {
     abstract fun routineDao(): RoutineDao
     abstract fun goalDao(): GoalDao
     abstract fun reflectionDao(): ReflectionDao
+    abstract fun gratitudeDao(): GratitudeDao
+    abstract fun dreamDao(): DreamDao
+    abstract fun musicDao(): MusicDao
+    abstract fun vocabularyDao(): VocabularyDao
+    abstract fun wisdomDao(): WisdomDao
+    abstract fun personDao(): PersonDao
     companion object {
         @Volatile private var instance: DaylogDatabase? = null
         fun get(context: android.content.Context): DaylogDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, DaylogDatabase::class.java, "daylog.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build().also { instance = it }
         }
     }

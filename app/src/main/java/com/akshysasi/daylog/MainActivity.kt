@@ -1,5 +1,6 @@
 package com.akshysasi.daylog
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -16,8 +17,11 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -31,6 +35,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.akshysasi.daylog.ui.DashboardScreen
 import com.akshysasi.daylog.ui.DataManagementScreen
 import com.akshysasi.daylog.ui.DaylogTheme
 import com.akshysasi.daylog.ui.DaylogThemeChoice
@@ -38,13 +43,20 @@ import com.akshysasi.daylog.ui.GoalCreateScreen
 import com.akshysasi.daylog.ui.GoalDetailScreen
 import com.akshysasi.daylog.ui.GoalsScreen
 import com.akshysasi.daylog.ui.GuidedJournalScreen
+import com.akshysasi.daylog.ui.DreamsScreen
+import com.akshysasi.daylog.ui.GratitudeScreen
+import com.akshysasi.daylog.ui.HabitTrackerScreen
 import com.akshysasi.daylog.ui.HomeScreen
 import com.akshysasi.daylog.ui.InsightsScreen
 import com.akshysasi.daylog.ui.JournalDetailScreen
 import com.akshysasi.daylog.ui.JournalScreen
 import com.akshysasi.daylog.ui.JournalSearchScreen
 import com.akshysasi.daylog.ui.LocalDaylogColors
+import com.akshysasi.daylog.ui.MusicScreen
+import com.akshysasi.daylog.ui.PersonScreen
 import com.akshysasi.daylog.ui.SettingsScreen
+import com.akshysasi.daylog.ui.VocabularyScreen
+import com.akshysasi.daylog.ui.WisdomScreen
 
 private const val ROUTE_HOME = "home"
 private const val ROUTE_JOURNAL = "journal"
@@ -58,6 +70,14 @@ private const val ROUTE_GUIDED = "guided"
 private const val ROUTE_GOALS = "goals"
 private const val ROUTE_GOAL_NEW = "goals/new"
 private const val ROUTE_GOAL_DETAIL = "goals/{id}"
+private const val ROUTE_DIARY = "diary"
+private const val ROUTE_GRATITUDE = "gratitude"
+private const val ROUTE_HABITS = "habits"
+private const val ROUTE_WISDOM = "wisdom"
+private const val ROUTE_PERSON = "person"
+private const val ROUTE_MUSIC = "music"
+private const val ROUTE_DREAMS = "dreams"
+private const val ROUTE_VOCABULARY = "vocabulary"
 private const val ARG_GOAL_ID = "id"
 private const val ARG_DATE = "date"
 
@@ -71,20 +91,47 @@ private val topLevelDestinations = listOf(
 
 class MainActivity : ComponentActivity() {
     private val daylogViewModel: DaylogViewModel by viewModels()
+    private var sharedText by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { DaylogApp(daylogViewModel) }
+        sharedText = extractSharedText(intent)
+        setContent {
+            DaylogApp(
+                viewModel = daylogViewModel,
+                sharedText = sharedText,
+                onSharedConsumed = { sharedText = null }
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        sharedText = extractSharedText(intent)
+    }
+
+    private fun extractSharedText(intent: Intent?): String? {
+        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            return intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }
+        }
+        return null
     }
 }
 
 @Composable
-private fun DaylogApp(viewModel: DaylogViewModel) {
+private fun DaylogApp(viewModel: DaylogViewModel, sharedText: String? = null, onSharedConsumed: () -> Unit = {}) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     val showBottomBar = currentRoute in topLevelDestinations.map { it.route }
     val settings by viewModel.settings.collectAsState()
+
+    LaunchedEffect(sharedText) {
+        if (!sharedText.isNullOrBlank() && currentRoute != ROUTE_MUSIC) {
+            navController.navigate(ROUTE_MUSIC) { launchSingleTop = true }
+        }
+    }
     val themeChoice = DaylogThemeChoice.fromName(settings.themeName)
 
     DaylogTheme(themeChoice) {
@@ -121,12 +168,54 @@ private fun DaylogApp(viewModel: DaylogViewModel) {
                 modifier = Modifier.padding(innerPadding)
             ) {
                 composable(ROUTE_HOME) {
+                    DashboardScreen(
+                        viewModel = viewModel,
+                        onOpenSettings = { navController.navigate(ROUTE_SETTINGS) },
+                        onOpenDiary = { navController.navigate(ROUTE_DIARY) },
+                        onOpenGratitude = { navController.navigate(ROUTE_GRATITUDE) },
+                        onOpenHabits = { navController.navigate(ROUTE_HABITS) },
+                        onOpenWisdom = { navController.navigate(ROUTE_WISDOM) },
+                        onOpenPerson = { navController.navigate(ROUTE_PERSON) },
+                        onOpenMusic = { navController.navigate(ROUTE_MUSIC) },
+                        onOpenDreams = { navController.navigate(ROUTE_DREAMS) },
+                        onOpenVocabulary = { navController.navigate(ROUTE_VOCABULARY) },
+                        onOpenGoals = { navController.navigate(ROUTE_GOALS) }
+                    )
+                }
+                composable(ROUTE_DIARY) {
                     HomeScreen(
                         viewModel,
                         onOpenSettings = { navController.navigate(ROUTE_SETTINGS) },
                         onOpenGuided = { navController.navigate(ROUTE_GUIDED) },
-                        onOpenGoals = { navController.navigate(ROUTE_GOALS) }
+                        onOpenGoals = { navController.navigate(ROUTE_GOALS) },
+                        onBack = { navController.popBackStack() }
                     )
+                }
+                composable(ROUTE_GRATITUDE) {
+                    GratitudeScreen(viewModel, onBack = { navController.popBackStack() })
+                }
+                composable(ROUTE_HABITS) {
+                    HabitTrackerScreen(viewModel, onBack = { navController.popBackStack() })
+                }
+                composable(ROUTE_WISDOM) {
+                    WisdomScreen(viewModel, onBack = { navController.popBackStack() })
+                }
+                composable(ROUTE_PERSON) {
+                    PersonScreen(viewModel, onBack = { navController.popBackStack() })
+                }
+                composable(ROUTE_MUSIC) {
+                    MusicScreen(
+                        viewModel = viewModel,
+                        onBack = { navController.popBackStack() },
+                        sharedText = sharedText,
+                        onSharedConsumed = onSharedConsumed
+                    )
+                }
+                composable(ROUTE_DREAMS) {
+                    DreamsScreen(viewModel, onBack = { navController.popBackStack() })
+                }
+                composable(ROUTE_VOCABULARY) {
+                    VocabularyScreen(viewModel, onBack = { navController.popBackStack() })
                 }
                 composable(ROUTE_GUIDED) {
                     GuidedJournalScreen(viewModel, onBack = { navController.popBackStack() })
