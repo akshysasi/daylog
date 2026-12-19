@@ -112,3 +112,23 @@ Daylog started as an idea, and now it's becoming a real application with its own
 
 **Today's reminder:** Don't underestimate what consistent progress can build. One version at a time.
 
+**19 December 2026**
+
+Today marked another important milestone in my development journey. I officially renamed Daylog to **SOHO**, inspired by the Japanese Zen philosopher Takuan Sōhō.
+
+This wasn't just a name change. I wanted the application to have a stronger identity, something that reflects its purpose of self-reflection, personal growth, discipline and learning.
+
+I also decided to use a Thorfinn illustration from Vinland Saga as the application's logo. The actual logo integration is still pending, so I'll finish that tomorrow.
+
+One of the biggest functional changes today was redesigning Person of the Week. Instead of the application automatically choosing someone every week, I changed it so that I get to decide whom I want to study. I can browse existing personalities, search for people, add someone of my own choice, and preserve my reflections from previous weeks.
+
+The rebranding was implemented throughout the application, including the dashboard, settings, notifications, widgets and export files. Importantly, the existing database and package identity were preserved to avoid losing my previous work and data.
+
+The new version, SOHO v0.7, now builds successfully, with all 103 unit tests passing.
+
+There is still physical-device testing to complete, but I'm happy with today's progress.
+
+Tomorrow, I'll focus on integrating the real logo and checking how everything looks on my phone.
+
+**Today's reflection:**
+Sometimes a project needs more than new features. It needs an identity and a purpose. Today, I feel like this project is finally becoming what I originally imagined.
