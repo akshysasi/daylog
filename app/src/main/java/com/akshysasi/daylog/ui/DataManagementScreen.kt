@@ -240,7 +240,7 @@ fun DataManagementScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             PrimaryButton(
                 text = "Create JSON backup",
-                onClick = { backupLauncher.launch("Daylog_Backup_$today.json") },
+                onClick = { backupLauncher.launch("SOHO_Backup_$today.json") },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -300,13 +300,13 @@ fun DataManagementScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PrimaryButton(
                     text = "Export TXT",
-                    onClick = { exportTxtLauncher.launch("Daylog_Journal_Export_$today.txt") },
+                    onClick = { exportTxtLauncher.launch("SOHO_Journal_Export_$today.txt") },
                     enabled = !busy && !exportRangeInvalid,
                     modifier = Modifier.weight(1f)
                 )
                 PrimaryButton(
                     text = "Export PDF",
-                    onClick = { exportPdfLauncher.launch("Daylog_Journal_$today.pdf") },
+                    onClick = { exportPdfLauncher.launch("SOHO_Journal_$today.pdf") },
                     enabled = !busy && !exportRangeInvalid,
                     modifier = Modifier.weight(1f)
                 )
@@ -441,7 +441,7 @@ fun DataManagementScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
             title = { Text("Replace all current data?", color = Color.White) },
             text = {
                 Text(
-                    "Every journal entry, routine and completion record currently in Daylog will be permanently deleted and replaced with the backup contents. This cannot be undone.",
+                    "Every journal entry, routine and completion record currently in SOHO will be permanently deleted and replaced with the backup contents. This cannot be undone.",
                     color = colors.muted
                 )
             },
@@ -469,7 +469,7 @@ fun DataManagementScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
             onConfirm = { passwordText ->
                 showVaultCreateDialog = false
                 pendingVaultPassword = passwordText.toCharArray()
-                vaultCreateLauncher.launch("Daylog_Vault_$today.daylogvault")
+                vaultCreateLauncher.launch("SOHO_Vault_$today.daylogvault")
             }
         )
     }
@@ -527,7 +527,7 @@ fun DataManagementScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
             }
         )
         "all" -> DangerConfirmDialog(
-            title = "Clear all Daylog data?",
+            title = "Clear all SOHO data?",
             body = "This permanently deletes every journal entry, routine and completion record, and resets settings and reminders. This cannot be undone.",
             confirmLabel = "Continue",
             onDismiss = { dangerAction = null },
@@ -535,7 +535,7 @@ fun DataManagementScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
         )
         "all2" -> DangerConfirmDialog(
             title = "Are you absolutely sure?",
-            body = "All Daylog data on this device will be permanently deleted. There is no undo. If you have not made a backup, cancel and create one first.",
+            body = "All SOHO data on this device will be permanently deleted. There is no undo. If you have not made a backup, cancel and create one first.",
             confirmLabel = "Delete everything",
             onDismiss = { dangerAction = null },
             onConfirm = {

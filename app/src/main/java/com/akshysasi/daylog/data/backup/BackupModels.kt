@@ -1,5 +1,6 @@
 package com.akshysasi.daylog.data.backup
 
+import com.akshysasi.daylog.data.CustomPerson
 import com.akshysasi.daylog.data.DaylogSettings
 import com.akshysasi.daylog.data.DreamEntry
 import com.akshysasi.daylog.data.Goal
@@ -8,6 +9,7 @@ import com.akshysasi.daylog.data.GratitudeEntry
 import com.akshysasi.daylog.data.JournalEntry
 import com.akshysasi.daylog.data.MusicEntry
 import com.akshysasi.daylog.data.PersonReflection
+import com.akshysasi.daylog.data.PersonSelection
 import com.akshysasi.daylog.data.ReflectionResponse
 import com.akshysasi.daylog.data.Routine
 import com.akshysasi.daylog.data.RoutineCompletion
@@ -30,9 +32,11 @@ interface BackupCipher {
 }
 
 object DaylogVault {
-    const val APP_ID = "Daylog"
-    const val CURRENT_BACKUP_VERSION = 4
-    val SUPPORTED_BACKUP_VERSIONS: Set<Int> = setOf(1, 2, 3, 4)
+    const val APP_ID = "SOHO"
+    const val LEGACY_APP_ID = "Daylog"
+    val ACCEPTED_APP_IDS: Set<String> = setOf(APP_ID, LEGACY_APP_ID)
+    const val CURRENT_BACKUP_VERSION = 5
+    val SUPPORTED_BACKUP_VERSIONS: Set<Int> = setOf(1, 2, 3, 4, 5)
     const val FORMAT_PLAIN_JSON = "plain-json"
 }
 
@@ -58,7 +62,30 @@ data class BackupData(
     var musicEntries: List<BackupMusicEntry>? = null,
     var vocabularyEntries: List<BackupVocabularyEntry>? = null,
     var wisdomBookmarks: List<BackupWisdomBookmark>? = null,
-    var personReflections: List<BackupPersonReflection>? = null
+    var personReflections: List<BackupPersonReflection>? = null,
+    var customPeople: List<BackupCustomPerson>? = null,
+    var personSelections: List<BackupPersonSelection>? = null
+)
+
+data class BackupCustomPerson(
+    var id: Long? = null,
+    var name: String? = null,
+    var biography: String? = null,
+    var field: String? = null,
+    var contributions: String? = null,
+    var admiration: String? = null,
+    var researchTopics: String? = null,
+    var imageUrl: String? = null,
+    var createdAt: Long? = null,
+    var updatedAt: Long? = null
+)
+
+data class BackupPersonSelection(
+    var id: Long? = null,
+    var personKey: String? = null,
+    var weekStartDate: String? = null,
+    var selectedAt: Long? = null,
+    var source: String? = null
 )
 
 data class BackupGratitudeEntry(
@@ -352,4 +379,26 @@ fun PersonReflection.toBackupPersonReflection(): BackupPersonReflection = Backup
 fun BackupPersonReflection.toEntity(fallbackTime: Long): PersonReflection = PersonReflection(
     id = id ?: 0L, personId = personId.orEmpty(), weekStartDate = weekStartDate.orEmpty(),
     reflectionText = reflectionText.orEmpty(), createdAt = createdAt ?: fallbackTime, updatedAt = updatedAt ?: fallbackTime
+)
+
+fun CustomPerson.toBackupCustomPerson(): BackupCustomPerson = BackupCustomPerson(
+    id = id, name = name, biography = biography, field = field, contributions = contributions,
+    admiration = admiration, researchTopics = researchTopics, imageUrl = imageUrl,
+    createdAt = createdAt, updatedAt = updatedAt
+)
+
+fun BackupCustomPerson.toEntity(fallbackTime: Long): CustomPerson = CustomPerson(
+    id = id ?: 0L, name = name.orEmpty(), biography = biography.orEmpty(), field = field.orEmpty(),
+    contributions = contributions.orEmpty(), admiration = admiration.orEmpty(),
+    researchTopics = researchTopics.orEmpty(), imageUrl = imageUrl,
+    createdAt = createdAt ?: fallbackTime, updatedAt = updatedAt ?: fallbackTime
+)
+
+fun PersonSelection.toBackupSelection(): BackupPersonSelection = BackupPersonSelection(
+    id = id, personKey = personKey, weekStartDate = weekStartDate, selectedAt = selectedAt, source = source
+)
+
+fun BackupPersonSelection.toEntity(fallbackTime: Long): PersonSelection = PersonSelection(
+    id = id ?: 0L, personKey = personKey.orEmpty(), weekStartDate = weekStartDate.orEmpty(),
+    selectedAt = selectedAt ?: fallbackTime, source = source.orEmpty()
 )

@@ -140,7 +140,7 @@ fun GratitudeScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
             )
         }
         Text(
-            "Tip: write your diary entry first, then come here — Daylog compares the two scores in Insights.",
+            "Tip: write your diary entry first, then come here — SOHO compares the two scores in Insights.",
             color = colors.faint, fontSize = 12.sp, lineHeight = 17.sp,
             modifier = Modifier.padding(top = 10.dp)
         )

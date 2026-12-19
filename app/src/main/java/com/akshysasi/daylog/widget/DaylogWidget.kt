@@ -99,7 +99,7 @@ private fun DaylogWidgetContent(state: DaylogWidgetState) {
     ) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "DAYLOG",
+                "SOHO",
                 style = TextStyle(color = ColorProvider(WidgetColors.Accent), fontSize = 11.sp, fontWeight = FontWeight.Bold),
                 modifier = GlanceModifier.defaultWeight()
             )

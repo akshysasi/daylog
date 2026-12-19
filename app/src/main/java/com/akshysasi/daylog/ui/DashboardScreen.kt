@@ -42,7 +42,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akshysasi.daylog.DaylogViewModel
-import com.akshysasi.daylog.data.person.PersonCatalog
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import com.akshysasi.daylog.R
+import com.akshysasi.daylog.data.person.PersonOptions
 import com.akshysasi.daylog.data.wisdom.WisdomCatalog
 import java.time.LocalDate
 import java.time.LocalTime
@@ -74,13 +79,18 @@ fun DashboardScreen(
     val music by viewModel.musicEntries().collectAsState(initial = emptyList())
     val dreams by viewModel.dreams().collectAsState(initial = emptyList())
     val vocabulary by viewModel.vocabularyEntries().collectAsState(initial = emptyList())
+    val selections by viewModel.personSelections().collectAsState(initial = emptyList())
+    val customPeople by viewModel.customPeople().collectAsState(initial = emptyList())
 
     val completedToday = completions.filter { it.completed && it.date == todayIso }.map { it.routineId }.distinct().size
     val diaryDone = entries.any { it.date == todayIso }
     val gratitudeDone = gratitudes.any { it.date == todayIso }
     val activeGoals = goals.count { it.status != "COMPLETED" }
     val wisdom = WisdomCatalog.forDate(today)
-    val person = PersonCatalog.forWeekIndex(PersonCatalog.weekIndexFor(today))
+    val weekStartIso = remember(today) { mondayOfWeek(today).toString() }
+    val personStatus = selections.firstOrNull { it.weekStartDate == weekStartIso }
+        ?.let { PersonOptions.resolve(it.personKey, customPeople)?.name }
+        ?: "Choose your person"
     val dateLabel = today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()))
     val greeting = when (LocalTime.now().hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }
 
@@ -89,7 +99,16 @@ fun DashboardScreen(
             .padding(horizontal = 24.dp, vertical = 32.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text("DAYLOG", color = colors.accent, fontSize = 12.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(R.drawable.soho_logo),
+                    contentDescription = "SOHO logo",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
+                )
+                Spacer(Modifier.padding(horizontal = 6.dp))
+                Text("SOHO", color = colors.accent, fontSize = 15.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
+            }
             IconButton(onClick = onOpenSettings) {
                 Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = colors.muted)
             }
@@ -128,7 +147,7 @@ fun DashboardScreen(
             ActivityCard(icon = Icons.Filled.Favorite, title = "Gratitude Journal", status = if (gratitudeDone) "Done today" else "Not yet today", onClick = onOpenGratitude),
             ActivityCard(icon = Icons.Filled.CheckCircle, title = "Habit Tracker", status = "$completedToday of ${routines.size} today", onClick = onOpenHabits),
             ActivityCard(icon = Icons.Filled.Lightbulb, title = "Words of Wisdom", status = wisdom.author, onClick = onOpenWisdom),
-            ActivityCard(icon = Icons.Filled.Person, title = "Person of the Week", status = person.name, onClick = onOpenPerson),
+            ActivityCard(icon = Icons.Filled.Person, title = "Person of the Week", status = personStatus, onClick = onOpenPerson),
             ActivityCard(icon = Icons.Filled.MusicNote, title = "Music Journal", status = "${music.size} saved", onClick = onOpenMusic),
             ActivityCard(icon = Icons.Filled.Bedtime, title = "Dreams Journal", status = "${dreams.size} recorded", onClick = onOpenDreams),
             ActivityCard(icon = Icons.Filled.Translate, title = "Vocabulary Journal", status = "${vocabulary.size} words saved", onClick = onOpenVocabulary),

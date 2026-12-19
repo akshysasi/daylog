@@ -24,7 +24,7 @@ class ExportTest {
     @Test
     fun `txt export formats header mood separators and unicode`() {
         val text = JournalTextExporter.format(entries, LocalDate.of(2026, 12, 17))
-        assertTrue(text.startsWith("DAYLOG — PERSONAL JOURNAL"))
+        assertTrue(text.startsWith("SOHO — PERSONAL JOURNAL"))
         assertTrue(text.contains("Exported on"))
         assertTrue(text.contains("Date: 16 December 2026\nMood: Good"))
         assertTrue(text.contains("Today was productive."))
@@ -43,7 +43,7 @@ class ExportTest {
     @Test
     fun `txt export handles empty entries`() {
         val text = JournalTextExporter.format(emptyList(), LocalDate.of(2026, 12, 17))
-        assertTrue(text.contains("DAYLOG — PERSONAL JOURNAL"))
+        assertTrue(text.contains("SOHO — PERSONAL JOURNAL"))
         assertTrue(text.contains("No journal entries yet."))
     }
 

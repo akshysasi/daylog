@@ -42,8 +42,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.Image
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.akshysasi.daylog.DaylogViewModel
+import com.akshysasi.daylog.R
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -78,7 +82,7 @@ fun SettingsScreen(viewModel: DaylogViewModel, onOpenDataManagement: () -> Unit 
             permissionNote = null
             pending?.invoke()
         } else {
-            permissionNote = "Notifications are off for Daylog, so reminders cannot be shown. You can allow them in system Settings."
+            permissionNote = "Notifications are off for SOHO, so reminders cannot be shown. You can allow them in system Settings."
         }
     }
 
@@ -97,7 +101,7 @@ fun SettingsScreen(viewModel: DaylogViewModel, onOpenDataManagement: () -> Unit 
     ) {
         Text("Settings", color = Color.White, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Light)
         Spacer(Modifier.height(8.dp))
-        Text("Make Daylog feel like yours.", color = colors.muted, fontSize = 15.sp, lineHeight = 22.sp)
+        Text("Make SOHO feel like yours.", color = colors.muted, fontSize = 15.sp, lineHeight = 22.sp)
         Spacer(Modifier.height(32.dp))
 
         SectionLabel("APPEARANCE")
@@ -237,10 +241,19 @@ fun SettingsScreen(viewModel: DaylogViewModel, onOpenDataManagement: () -> Unit 
         SectionLabel("ABOUT")
         Spacer(Modifier.height(12.dp))
         NoirCard(Modifier.fillMaxWidth()) {
-            Text("About Daylog", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Image(
+                    painter = painterResource(R.drawable.soho_logo),
+                    contentDescription = "SOHO logo",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(76.dp).clip(RoundedCornerShape(18.dp))
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Text("About SOHO", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             Text(
-                "A quiet, offline-first journal for reflection and daily routines. Everything stays on this device.",
+                "SOHO — named after Takuan Sōhō — is a quiet, offline-first space for reflection, gratitude, habits and learning. Everything stays on this device.",
                 color = colors.muted, fontSize = 14.sp, lineHeight = 21.sp
             )
             Spacer(Modifier.height(16.dp))
@@ -248,7 +261,7 @@ fun SettingsScreen(viewModel: DaylogViewModel, onOpenDataManagement: () -> Unit 
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Version", color = colors.muted, fontSize = 14.sp)
-                Text("0.6", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("0.7", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         Spacer(Modifier.height(32.dp))

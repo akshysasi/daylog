@@ -88,7 +88,7 @@ fun HomeScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.accent)
                     }
                 }
-                Text("DAYLOG", color = colors.accent, fontSize = 12.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
+                Text("SOHO", color = colors.accent, fontSize = 12.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
             }
             IconButton(onClick = onOpenSettings) {
                 Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = colors.muted)

@@ -57,7 +57,7 @@ class BackupValidatorTest {
         val unsupported = validBackup().apply { backupVersion = 99 }
         assertTrue(errorsOf(unsupported).any { it.contains("Unsupported backup version") })
         val wrongApp = validBackup().apply { app = "OtherApp" }
-        assertTrue(errorsOf(wrongApp).any { it.contains("not created by Daylog") })
+        assertTrue(errorsOf(wrongApp).any { it.contains("not created by SOHO") })
         val missingVersion = validBackup().apply { backupVersion = null }
         assertTrue(errorsOf(missingVersion).any { it.contains("Missing backup version") })
     }

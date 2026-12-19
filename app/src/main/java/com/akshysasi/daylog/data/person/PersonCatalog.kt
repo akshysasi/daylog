@@ -1,7 +1,5 @@
 package com.akshysasi.daylog.data.person
 
-import java.time.LocalDate
-
 data class PersonProfile(
     val id: String,
     val name: String,
@@ -152,12 +150,57 @@ object PersonCatalog {
     )
 
     fun byId(id: String): PersonProfile? = ALL.firstOrNull { it.id == id }
+}
 
-    /** Deterministic weekly feature: the same week index always yields the same person. */
-    fun forWeekIndex(weekIndex: Long): PersonProfile {
-        val index = Math.floorMod(weekIndex, ALL.size.toLong()).toInt()
-        return ALL[index]
+/** Unified view of a bundled profile or a user-added custom person. */
+data class PersonOption(
+    val key: String,
+    val name: String,
+    val subtitle: String,
+    val summary: String,
+    val contributions: List<String>,
+    val researchTopics: List<String>,
+    val admiration: String? = null,
+    val imageUrl: String? = null,
+    val isCustom: Boolean
+)
+
+object PersonOptions {
+    fun bundled(profile: PersonProfile): PersonOption = PersonOption(
+        key = profile.id,
+        name = profile.name,
+        subtitle = "${profile.years} · ${profile.category}",
+        summary = profile.summary,
+        contributions = profile.contributions,
+        researchTopics = profile.researchTopics,
+        isCustom = false
+    )
+
+    fun custom(person: com.akshysasi.daylog.data.CustomPerson): PersonOption = PersonOption(
+        key = person.personKey,
+        name = person.name,
+        subtitle = person.field.ifBlank { "Custom person" },
+        summary = person.biography,
+        contributions = person.contributions.lines().map { it.trim() }.filter { it.isNotEmpty() },
+        researchTopics = person.researchTopics.lines().map { it.trim() }.filter { it.isNotEmpty() },
+        admiration = person.admiration.ifBlank { null },
+        imageUrl = person.imageUrl,
+        isCustom = true
+    )
+
+    fun all(customPeople: List<com.akshysasi.daylog.data.CustomPerson>): List<PersonOption> =
+        PersonCatalog.ALL.map { bundled(it) } + customPeople.map { custom(it) }
+
+    fun resolve(key: String, customPeople: List<com.akshysasi.daylog.data.CustomPerson>): PersonOption? =
+        PersonCatalog.byId(key)?.let { bundled(it) }
+            ?: customPeople.firstOrNull { it.personKey == key }?.let { custom(it) }
+
+    fun search(options: List<PersonOption>, query: String): List<PersonOption> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return options
+        return options.filter { option ->
+            listOf(option.name, option.subtitle, option.summary, option.admiration ?: "")
+                .any { it.contains(trimmed, ignoreCase = true) }
+        }
     }
-
-    fun weekIndexFor(date: LocalDate): Long = Math.floorDiv(date.toEpochDay(), 7L)
 }

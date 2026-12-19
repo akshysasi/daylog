@@ -1,8 +1,8 @@
-Daylog 📖
+SOHO 📖
 
-A personal Android app designed to help you reflect on your days, build better routines, and stay consistent with the things that matter to you.
+SOHO (named after Takuan Sōhō) is a personal Android app designed to help you reflect on your days, build better routines, and stay consistent with the things that matter to you.
 
-Daylog combines daily journaling and routine tracking in one simple, private space.
+SOHO combines daily journaling, gratitude, habits, goals and learning in one simple, private space. (The project was formerly called Daylog; the package name and all existing data are unchanged.)
 
 🎯 Goal
 

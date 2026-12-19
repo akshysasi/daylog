@@ -268,7 +268,7 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
                 ReminderScheduler.cancelJournal(context)
                 ReminderScheduler.cancelRoutine(context)
                 refreshWidgets()
-                onComplete(true, "All Daylog data was cleared.")
+                onComplete(true, "All SOHO data was cleared.")
             } catch (error: Exception) {
                 onComplete(false, "Could not clear all data. ${error.message ?: ""}")
             }
@@ -441,7 +441,7 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
             } catch (error: VaultAuthException) {
                 onComplete(BackupValidation.Invalid(listOf(error.message ?: "Incorrect password.")))
             } catch (error: VaultFormatException) {
-                onComplete(BackupValidation.Invalid(listOf(error.message ?: "This file is not a valid Daylog Vault backup.")))
+                onComplete(BackupValidation.Invalid(listOf(error.message ?: "This file is not a valid SOHO Vault backup.")))
             } catch (error: Exception) {
                 onComplete(BackupValidation.Invalid(listOf("Could not read this Vault backup. ${error.message ?: ""}")))
             } finally {
@@ -619,6 +619,73 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
 
     fun deletePersonReflection(id: Long) {
         viewModelScope.launch { database.personDao().delete(id) }
+    }
+
+    // ---- Person of the Week: user-controlled selection ----
+
+    fun customPeople(): Flow<List<com.akshysasi.daylog.data.CustomPerson>> =
+        database.customPersonDao().observeAll()
+
+    fun personSelections(): Flow<List<com.akshysasi.daylog.data.PersonSelection>> =
+        database.personSelectionDao().observeAll()
+
+    fun createCustomPerson(
+        name: String,
+        biography: String,
+        field: String,
+        contributions: String,
+        admiration: String,
+        researchTopics: String,
+        imageUrl: String?,
+        onCreated: (Long) -> Unit = {}
+    ) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val id = database.customPersonDao().insert(
+                com.akshysasi.daylog.data.CustomPerson(
+                    name = name.trim(), biography = biography.trim(), field = field.trim(),
+                    contributions = contributions.trim(), admiration = admiration.trim(),
+                    researchTopics = researchTopics.trim(), imageUrl = imageUrl?.trim()?.ifBlank { null },
+                    createdAt = now, updatedAt = now
+                )
+            )
+            onCreated(id)
+        }
+    }
+
+    fun updateCustomPerson(person: com.akshysasi.daylog.data.CustomPerson) {
+        if (person.name.isBlank()) return
+        viewModelScope.launch {
+            database.customPersonDao().update(person.copy(updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    fun deleteCustomPerson(id: Long) {
+        viewModelScope.launch {
+            database.withTransaction {
+                database.personSelectionDao().deleteForPerson("custom:$id")
+                database.customPersonDao().delete(id)
+            }
+        }
+    }
+
+    /** Sets (or replaces) the selection for one week. Reflections are never touched. */
+    fun setPersonSelection(personKey: String, weekStartDate: String) {
+        viewModelScope.launch {
+            database.personSelectionDao().upsertSelection(
+                com.akshysasi.daylog.data.PersonSelection(
+                    personKey = personKey,
+                    weekStartDate = weekStartDate,
+                    selectedAt = System.currentTimeMillis(),
+                    source = if (personKey.startsWith("custom:")) "CUSTOM" else "BUNDLED"
+                )
+            )
+        }
+    }
+
+    fun clearPersonSelection(weekStartDate: String) {
+        viewModelScope.launch { database.personSelectionDao().deleteForWeek(weekStartDate) }
     }
 
     private suspend fun refreshWidgets() {

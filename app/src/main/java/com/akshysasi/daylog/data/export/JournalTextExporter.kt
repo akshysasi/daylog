@@ -22,7 +22,7 @@ object JournalTextExporter {
     fun format(entries: List<JournalEntry>, exportDate: LocalDate): String {
         val sorted = JournalExportFilter.filter(entries, null, null)
         val builder = StringBuilder()
-        builder.append("DAYLOG — PERSONAL JOURNAL\n\n")
+        builder.append("SOHO — PERSONAL JOURNAL\n\n")
         builder.append("Exported on ${formatExportDate(exportDate)}\n\n")
         if (sorted.isEmpty()) {
             builder.append("No journal entries yet.\n")

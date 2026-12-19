@@ -206,7 +206,7 @@ object JournalPdfExporter {
             textSize = 12f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText("DAYLOG", MARGIN, HEADER_BASELINE_Y, headerPaint)
+        canvas.drawText("SOHO", MARGIN, HEADER_BASELINE_Y, headerPaint)
         headerPaint.textAlign = Paint.Align.RIGHT
         headerPaint.typeface = Typeface.DEFAULT
         headerPaint.textSize = 10.5f

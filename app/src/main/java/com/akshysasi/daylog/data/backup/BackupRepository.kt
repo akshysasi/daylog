@@ -49,6 +49,8 @@ class BackupRepository(
         val vocabulary = database.vocabularyDao().getAll()
         val bookmarks = database.wisdomDao().getAll()
         val personReflections = database.personDao().getAll()
+        val customPeople = database.customPersonDao().getAll()
+        val selections = database.personSelectionDao().getAll()
         DaylogBackupFile(
             app = DaylogVault.APP_ID,
             backupVersion = DaylogVault.CURRENT_BACKUP_VERSION,
@@ -67,7 +69,9 @@ class BackupRepository(
                 musicEntries = music.map { it.toBackupMusic() },
                 vocabularyEntries = vocabulary.map { it.toBackupVocabulary() },
                 wisdomBookmarks = bookmarks.map { it.toBackupBookmark() },
-                personReflections = personReflections.map { it.toBackupPersonReflection() }
+                personReflections = personReflections.map { it.toBackupPersonReflection() },
+                customPeople = customPeople.map { it.toBackupCustomPerson() },
+                personSelections = selections.map { it.toBackupSelection() }
             )
         )
     }
@@ -103,6 +107,8 @@ class BackupRepository(
                 database.vocabularyDao().deleteAll()
                 database.wisdomDao().deleteAll()
                 database.personDao().deleteAll()
+                database.personSelectionDao().deleteAll()
+                database.customPersonDao().deleteAll()
                 database.routineDao().deleteAllRoutines()
                 database.journalDao().deleteAll()
             }
@@ -121,6 +127,10 @@ class BackupRepository(
             val existingBookmarks = if (mode == RestoreMode.REPLACE) emptyList() else database.wisdomDao().getAll()
             val existingPersonReflections =
                 if (mode == RestoreMode.REPLACE) emptyList() else database.personDao().getAll()
+            val existingCustomPeople =
+                if (mode == RestoreMode.REPLACE) emptyList() else database.customPersonDao().getAll()
+            val existingSelections =
+                if (mode == RestoreMode.REPLACE) emptyList() else database.personSelectionDao().getAll()
 
             val plan = RestorePlanner.plan(
                 mode = mode,
@@ -137,7 +147,9 @@ class BackupRepository(
                 existingMusic = existingMusic,
                 existingVocabulary = existingVocabulary,
                 existingBookmarks = existingBookmarks,
-                existingPersonReflections = existingPersonReflections
+                existingPersonReflections = existingPersonReflections,
+                existingCustomPeople = existingCustomPeople,
+                existingSelections = existingSelections
             )
 
             plan.routinesToInsert.forEach { routine ->
@@ -184,6 +196,14 @@ class BackupRepository(
             plan.personReflectionsToInsert.forEach { entry ->
                 val insertedId = database.personDao().insert(entry)
                 check(insertedId == entry.id) { "Person reflection insert returned unexpected id $insertedId (expected ${entry.id})." }
+            }
+            plan.customPeopleToInsert.forEach { entry ->
+                val insertedId = database.customPersonDao().insert(entry)
+                check(insertedId == entry.id) { "Custom person insert returned unexpected id $insertedId (expected ${entry.id})." }
+            }
+            plan.selectionsToInsert.forEach { entry ->
+                val insertedId = database.personSelectionDao().upsertSelection(entry)
+                check(insertedId == entry.id) { "Person selection insert returned unexpected id $insertedId (expected ${entry.id})." }
             }
 
             outcome = RestoreOutcome(
@@ -242,6 +262,8 @@ class BackupRepository(
             database.vocabularyDao().deleteAll()
             database.wisdomDao().deleteAll()
             database.personDao().deleteAll()
+            database.personSelectionDao().deleteAll()
+            database.customPersonDao().deleteAll()
             database.routineDao().deleteAllRoutines()
             database.journalDao().deleteAll()
         }

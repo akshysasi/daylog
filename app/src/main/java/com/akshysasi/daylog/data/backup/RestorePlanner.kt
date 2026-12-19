@@ -1,5 +1,6 @@
 package com.akshysasi.daylog.data.backup
 
+import com.akshysasi.daylog.data.CustomPerson
 import com.akshysasi.daylog.data.DreamEntry
 import com.akshysasi.daylog.data.Goal
 import com.akshysasi.daylog.data.GoalRoutineLink
@@ -7,7 +8,9 @@ import com.akshysasi.daylog.data.GratitudeEntry
 import com.akshysasi.daylog.data.JournalEntry
 import com.akshysasi.daylog.data.MusicEntry
 import com.akshysasi.daylog.data.PersonReflection
+import com.akshysasi.daylog.data.PersonSelection
 import com.akshysasi.daylog.data.ReflectionResponse
+import com.akshysasi.daylog.data.person.PersonCatalog
 import com.akshysasi.daylog.data.Routine
 import com.akshysasi.daylog.data.RoutineCompletion
 import com.akshysasi.daylog.data.VocabularyEntry
@@ -35,7 +38,9 @@ data class RestorePlan(
     val musicToInsert: List<MusicEntry> = emptyList(),
     val vocabularyToInsert: List<VocabularyEntry> = emptyList(),
     val bookmarksToInsert: List<WisdomBookmark> = emptyList(),
-    val personReflectionsToInsert: List<PersonReflection> = emptyList()
+    val personReflectionsToInsert: List<PersonReflection> = emptyList(),
+    val customPeopleToInsert: List<CustomPerson> = emptyList(),
+    val selectionsToInsert: List<PersonSelection> = emptyList()
 )
 
 /**
@@ -70,7 +75,9 @@ object RestorePlanner {
         existingMusic: List<MusicEntry> = emptyList(),
         existingVocabulary: List<VocabularyEntry> = emptyList(),
         existingBookmarks: List<WisdomBookmark> = emptyList(),
-        existingPersonReflections: List<PersonReflection> = emptyList()
+        existingPersonReflections: List<PersonReflection> = emptyList(),
+        existingCustomPeople: List<CustomPerson> = emptyList(),
+        existingSelections: List<PersonSelection> = emptyList()
     ): RestorePlan {
         val data = checkNotNull(backup.data) { "Backup has no data section." }
         val backupEntries = data.journalEntries.orEmpty().map { it.toEntity(nowMillis) }
@@ -240,6 +247,44 @@ object RestorePlanner {
             effPersonReflections, { it.id }, data.personReflections.orEmpty().map { it.toEntity(nowMillis) }
         ).filter { (it.personId to it.weekStartDate) !in existingPersonKeys }
 
+        // Custom people + weekly selections (v0.7). Merge preserves local rows:
+        // custom people insert only on a free id; selections insert only for
+        // weeks with no existing selection and only when their person resolves
+        // against the final local universe (bundled catalog or surviving customs).
+        val effCustomPeople = if (mode == RestoreMode.REPLACE) emptyList() else existingCustomPeople
+        val effSelections = if (mode == RestoreMode.REPLACE) emptyList() else existingSelections
+        val customPeopleToInsert = mergeById(
+            effCustomPeople, { it.id }, data.customPeople.orEmpty().map { it.toEntity(nowMillis) }
+        )
+        // A pre-existing custom id only counts as the intended person when the
+        // names agree; otherwise the backup selection would silently point at
+        // a different local person and must be dropped.
+        val backupCustomNamesById = data.customPeople.orEmpty().mapNotNull { person ->
+            person.id?.let { it to person.name }
+        }.toMap()
+        val existingCustomNamesById = effCustomPeople.associate { it.id to it.name }
+        val insertedCustomIds = customPeopleToInsert.map { it.id }.toSet()
+        val takenWeeks = effSelections.map { it.weekStartDate }.toMutableSet()
+        val takenSelectionIds = effSelections.map { it.id }.toMutableSet()
+        val selectionsToInsert = mutableListOf<PersonSelection>()
+        data.personSelections.orEmpty().forEach { backupSelection ->
+            val entity = backupSelection.toEntity(nowMillis)
+            val keyResolves = if (entity.personKey.startsWith("custom:")) {
+                val customId = entity.personKey.removePrefix("custom:").toLongOrNull()
+                customId != null && (
+                    customId in insertedCustomIds ||
+                        existingCustomNamesById[customId] == backupCustomNamesById[customId]
+                    )
+            } else {
+                PersonCatalog.byId(entity.personKey) != null
+            }
+            if (entity.weekStartDate !in takenWeeks && entity.id !in takenSelectionIds && keyResolves) {
+                takenWeeks.add(entity.weekStartDate)
+                takenSelectionIds.add(entity.id)
+                selectionsToInsert.add(entity)
+            }
+        }
+
         return RestorePlan(
             entriesToInsert = entriesToInsert,
             entriesSkipped = entriesSkipped,
@@ -258,7 +303,9 @@ object RestorePlanner {
             musicToInsert = musicToInsert,
             vocabularyToInsert = vocabularyToInsert,
             bookmarksToInsert = bookmarksToInsert,
-            personReflectionsToInsert = personReflectionsToInsert
+            personReflectionsToInsert = personReflectionsToInsert,
+            customPeopleToInsert = customPeopleToInsert,
+            selectionsToInsert = selectionsToInsert
         )
     }
 }

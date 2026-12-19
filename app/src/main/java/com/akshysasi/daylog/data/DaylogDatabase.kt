@@ -139,6 +139,29 @@ private val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+private val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // v0.7 (SOHO): user-chosen weekly person selections + custom people.
+        // New tables only; existing person reflections are preserved untouched
+        // and no historical selections are invented.
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `custom_people` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`name` TEXT NOT NULL, `biography` TEXT NOT NULL, `field` TEXT NOT NULL, " +
+                "`contributions` TEXT NOT NULL, `admiration` TEXT NOT NULL, `researchTopics` TEXT NOT NULL, " +
+                "`imageUrl` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `person_selections` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`personKey` TEXT NOT NULL, `weekStartDate` TEXT NOT NULL, " +
+                "`selectedAt` INTEGER NOT NULL, `source` TEXT NOT NULL)"
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_person_selections_weekStartDate` " +
+                "ON `person_selections` (`weekStartDate`)"
+        )
+    }
+}
+
 @Database(
     entities = [
         JournalEntry::class,
@@ -152,9 +175,11 @@ private val MIGRATION_3_4 = object : Migration(3, 4) {
         MusicEntry::class,
         VocabularyEntry::class,
         WisdomBookmark::class,
-        PersonReflection::class
+        PersonReflection::class,
+        CustomPerson::class,
+        PersonSelection::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class DaylogDatabase : RoomDatabase() {
@@ -168,11 +193,13 @@ abstract class DaylogDatabase : RoomDatabase() {
     abstract fun vocabularyDao(): VocabularyDao
     abstract fun wisdomDao(): WisdomDao
     abstract fun personDao(): PersonDao
+    abstract fun customPersonDao(): CustomPersonDao
+    abstract fun personSelectionDao(): PersonSelectionDao
     companion object {
         @Volatile private var instance: DaylogDatabase? = null
         fun get(context: android.content.Context): DaylogDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, DaylogDatabase::class.java, "daylog.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build().also { instance = it }
         }
     }

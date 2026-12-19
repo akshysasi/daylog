@@ -199,7 +199,7 @@ object ReminderNotifications {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (manager.getNotificationChannel(CHANNEL_ID) == null) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Daylog reminders", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(CHANNEL_ID, "SOHO reminders", NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { description = "Optional daily journal and routine reminders" }
             )
         }

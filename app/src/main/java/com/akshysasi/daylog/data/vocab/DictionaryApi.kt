@@ -72,7 +72,7 @@ object DictionaryApi {
             readTimeout = 8_000
             instanceFollowRedirects = true
             setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "Daylog/0.6 Android")
+            setRequestProperty("User-Agent", "SOHO/0.7 Android")
         }
         return try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {

@@ -20,7 +20,9 @@ data class BackupPreview(
     val gratitudeCount: Int = 0,
     val dreamCount: Int = 0,
     val musicCount: Int = 0,
-    val vocabularyCount: Int = 0
+    val vocabularyCount: Int = 0,
+    val customPersonCount: Int = 0,
+    val selectionCount: Int = 0
 )
 
 sealed interface BackupValidation {
@@ -47,8 +49,8 @@ object BackupValidator {
     fun validate(backup: DaylogBackupFile): BackupValidation {
         val errors = mutableListOf<String>()
 
-        if (backup.app != DaylogVault.APP_ID) {
-            errors += "This file was not created by Daylog (missing application identifier)."
+        if (backup.app !in DaylogVault.ACCEPTED_APP_IDS) {
+            errors += "This file was not created by SOHO (missing application identifier)."
         }
         val version = backup.backupVersion
         if (version == null) {
@@ -280,6 +282,42 @@ object BackupValidator {
             checkTimestamp(label, reflection.updatedAt, errors)
         }
 
+        val customIds = mutableSetOf<Long>()
+        data.customPeople.orEmpty().forEachIndexed { index, person ->
+            val label = "Custom person ${index + 1}"
+            val id = person.id
+            if (id == null || id <= 0) errors += "$label has a missing or invalid identifier."
+            else if (!customIds.add(id)) errors += "Duplicate custom person identifier $id."
+            if (person.name.isNullOrBlank()) errors += "$label is missing its name."
+            checkTimestamp(label, person.createdAt, errors)
+            checkTimestamp(label, person.updatedAt, errors)
+        }
+
+        val selectionWeeks = mutableSetOf<String>()
+        val selectionIds = mutableSetOf<Long>()
+        data.personSelections.orEmpty().forEachIndexed { index, selection ->
+            val label = "Person selection ${index + 1}"
+            val id = selection.id
+            if (id == null || id <= 0) errors += "$label has a missing or invalid identifier."
+            else if (!selectionIds.add(id)) errors += "Duplicate person selection identifier $id."
+            val week = selection.weekStartDate
+            if (week == null || parseDate(week) == null) {
+                errors += "$label has an invalid week date."
+            } else if (!selectionWeeks.add(week)) {
+                errors += "Duplicate person selection for week $week."
+            }
+            val key = selection.personKey
+            val resolves = when {
+                key.isNullOrBlank() -> false
+                key.startsWith("custom:") -> key.removePrefix("custom:").toLongOrNull() in customIds
+                else -> com.akshysasi.daylog.data.person.PersonCatalog.byId(key) != null
+            }
+            if (!resolves) errors += "$label references an unknown person."
+            val source = selection.source
+            if (source != null && source !in setOf("BUNDLED", "CUSTOM")) errors += "$label has an unknown source."
+            checkTimestamp(label, selection.selectedAt, errors)
+        }
+
         data.settings?.let { settings ->
             val theme = settings.themeName
             if (theme != null && DaylogThemeChoice.entries.none { it.name.equals(theme, ignoreCase = true) }) {
@@ -310,7 +348,9 @@ object BackupValidator {
                     gratitudeCount = data.gratitudeEntries.orEmpty().size,
                     dreamCount = data.dreams.orEmpty().size,
                     musicCount = data.musicEntries.orEmpty().size,
-                    vocabularyCount = data.vocabularyEntries.orEmpty().size
+                    vocabularyCount = data.vocabularyEntries.orEmpty().size,
+                    customPersonCount = data.customPeople.orEmpty().size,
+                    selectionCount = data.personSelections.orEmpty().size
                 )
             )
         } else {
