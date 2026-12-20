@@ -119,8 +119,7 @@ fun WisdomScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
                 PrimaryButton(
                     text = "Save reflection",
                     onClick = {
-                        viewModel.saveWisdomReflection(current.id, reflectionText)
-                        reflecting = false
+                        viewModel.saveWisdomReflection(current.id, reflectionText) { reflecting = false }
                     }
                 )
             }

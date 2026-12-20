@@ -102,9 +102,10 @@ fun DreamsScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
                 existing = editingEntry,
                 onCancel = { showForm = false; editingEntry = null },
                 onSave = { entry ->
-                    viewModel.saveDream(entry)
-                    showForm = false
-                    editingEntry = null
+                    viewModel.saveDream(entry) {
+                        showForm = false
+                        editingEntry = null
+                    }
                 }
             )
         }

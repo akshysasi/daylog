@@ -111,10 +111,11 @@ fun GuidedJournalScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
                 text = "Save reflection",
                 enabled = editorText.isNotBlank(),
                 onClick = {
-                    viewModel.saveReflection(todayIso, prompt.id, editorText)
-                    viewModel.applyMoodIfEntryExists(todayIso, Mood.fromName(moodName))
-                    editorText = ""
-                    offset++
+                    viewModel.saveReflection(todayIso, prompt.id, editorText) {
+                        viewModel.applyMoodIfEntryExists(todayIso, Mood.fromName(moodName))
+                        editorText = ""
+                        offset++
+                    }
                 }
             )
         }
@@ -145,8 +146,7 @@ fun GuidedJournalScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
                                 TextButton(onClick = { editingId = null }) { Text("Cancel", color = colors.muted) }
                                 TextButton(
                                     onClick = {
-                                        viewModel.updateReflection(response.id, editText)
-                                        editingId = null
+                                        viewModel.updateReflection(response.id, editText) { editingId = null }
                                     },
                                     enabled = editText.isNotBlank()
                                 ) { Text("Save", color = if (editText.isNotBlank()) colors.accent else colors.muted) }

@@ -318,9 +318,9 @@ private fun MusicForm(
                             favourite = favourite,
                             createdAt = existing?.createdAt ?: now,
                             updatedAt = now
-                        )
+                        ),
+                        onSaved = onDone
                     )
-                    onDone()
                 }
             )
         }

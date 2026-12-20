@@ -32,8 +32,12 @@ import com.akshysasi.daylog.data.export.JournalTextExporter
 import com.akshysasi.daylog.data.search.JournalSearchUtils
 import com.akshysasi.daylog.reminders.ReminderScheduler
 import com.akshysasi.daylog.ui.DaylogThemeChoice
+import com.akshysasi.daylog.data.gratitude.GratitudeItems
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -44,12 +48,31 @@ import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+/** One acknowledgement event for a completed (or failed) save/delete operation. */
+data class SaveFeedback(val message: String, val isError: Boolean = false)
+
 class DaylogViewModel(application: Application) : AndroidViewModel(application) {
     private val database = DaylogDatabase.get(application)
     private val settingsRepository = SettingsRepository(application)
 
     val settings: StateFlow<DaylogSettings> = settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, DaylogSettings.DEFAULT)
+
+    private val _feedback = MutableSharedFlow<SaveFeedback>(extraBufferCapacity = 8)
+    /** Save/delete acknowledgements, emitted only after the database operation completes. */
+    val feedback: SharedFlow<SaveFeedback> = _feedback.asSharedFlow()
+
+    private suspend fun emitFeedback(message: String, isError: Boolean = false) {
+        _feedback.emit(SaveFeedback(message, isError))
+    }
+
+    private suspend fun emitSaveError() {
+        emitFeedback("Couldn't save — your text is still here. Please try again.", isError = true)
+    }
+
+    private suspend fun emitDeleteError() {
+        emitFeedback("Couldn't delete. Please try again.", isError = true)
+    }
 
     private val backupRepository = BackupRepository(database, settingsRepository)
 
@@ -72,25 +95,40 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
     )
 
     fun deleteJournal(date: String) {
-        viewModelScope.launch { database.journalDao().delete(date) }
+        viewModelScope.launch {
+            try {
+                database.journalDao().delete(date)
+                emitFeedback("Deleted successfully.")
+            } catch (error: Exception) {
+                emitDeleteError()
+            }
+        }
     }
     fun routines(): Flow<List<Routine>> = database.routineDao().observeAll()
     fun completionsFor(date: String): Flow<List<RoutineCompletion>> = database.routineDao().observeCompletions(date)
     fun allCompletions(): Flow<List<RoutineCompletion>> = database.routineDao().observeAllCompletions()
 
-    fun saveJournal(date: String, text: String, mood: Mood? = null, emotionalScore: Int? = null, onSaved: () -> Unit = {}) {
+    fun saveJournal(
+        date: String, text: String, mood: Mood? = null, emotionalScore: Int? = null,
+        feedbackMessage: String? = null, onSaved: () -> Unit = {}
+    ) {
         viewModelScope.launch {
-            val existing = database.journalDao().observe(date).first()
-            val safeScore = emotionalScore?.coerceIn(1, 10)
-            val scoreAt = when {
-                safeScore == null -> null
-                existing?.emotionalScore == safeScore -> existing.emotionalScoreAt ?: System.currentTimeMillis()
-                else -> System.currentTimeMillis()
+            try {
+                val existing = database.journalDao().observe(date).first()
+                val safeScore = emotionalScore?.coerceIn(1, 10)
+                val scoreAt = when {
+                    safeScore == null -> null
+                    existing?.emotionalScore == safeScore -> existing.emotionalScoreAt ?: System.currentTimeMillis()
+                    else -> System.currentTimeMillis()
+                }
+                database.journalDao().save(
+                    JournalEntry(date, text, mood = mood?.name, emotionalScore = safeScore, emotionalScoreAt = scoreAt)
+                )
+                if (feedbackMessage != null) emitFeedback(feedbackMessage)
+                onSaved()
+            } catch (error: Exception) {
+                if (feedbackMessage != null) emitSaveError()
             }
-            database.journalDao().save(
-                JournalEntry(date, text, mood = mood?.name, emotionalScore = safeScore, emotionalScoreAt = scoreAt)
-            )
-            onSaved()
         }
     }
 
@@ -128,16 +166,26 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
     fun addRoutine(title: String) {
         val cleanTitle = title.trim()
         if (cleanTitle.isNotEmpty()) viewModelScope.launch {
-            database.routineDao().add(Routine(title = cleanTitle))
-            refreshWidgets()
+            try {
+                database.routineDao().add(Routine(title = cleanTitle))
+                refreshWidgets()
+                emitFeedback("Routine saved")
+            } catch (error: Exception) {
+                emitSaveError()
+            }
         }
     }
 
     fun renameRoutine(routineId: Long, title: String) {
         val cleanTitle = title.trim()
         if (cleanTitle.isNotEmpty()) viewModelScope.launch {
-            database.routineDao().updateTitle(routineId, cleanTitle)
-            refreshWidgets()
+            try {
+                database.routineDao().updateTitle(routineId, cleanTitle)
+                refreshWidgets()
+                emitFeedback("Changes saved")
+            } catch (error: Exception) {
+                emitSaveError()
+            }
         }
     }
 
@@ -149,6 +197,7 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
                 database.routineDao().deleteRoutine(routineId)
             }
             refreshWidgets()
+            emitFeedback("Deleted successfully.")
         }
     }
 
@@ -282,37 +331,56 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
 
     fun allReflections(): Flow<List<ReflectionResponse>> = database.reflectionDao().observeAll()
 
-    fun saveReflection(date: String, promptId: String, responseText: String) {
+    fun saveReflection(date: String, promptId: String, responseText: String, onSaved: () -> Unit = {}) {
         val prompt = ReflectionPrompts.byId(promptId) ?: return
         if (responseText.isBlank()) return
         viewModelScope.launch {
-            val now = System.currentTimeMillis()
-            database.reflectionDao().insertReflection(
-                ReflectionResponse(
-                    date = date,
-                    promptId = prompt.id,
-                    promptText = prompt.text,
-                    category = prompt.category,
-                    responseText = responseText.trim(),
-                    createdAt = now,
-                    updatedAt = now
+            try {
+                val now = System.currentTimeMillis()
+                database.reflectionDao().insertReflection(
+                    ReflectionResponse(
+                        date = date,
+                        promptId = prompt.id,
+                        promptText = prompt.text,
+                        category = prompt.category,
+                        responseText = responseText.trim(),
+                        createdAt = now,
+                        updatedAt = now
+                    )
                 )
-            )
+                emitFeedback("Reflection saved")
+                onSaved()
+            } catch (error: Exception) {
+                emitSaveError()
+            }
         }
     }
 
-    fun updateReflection(id: Long, responseText: String) {
+    fun updateReflection(id: Long, responseText: String, onSaved: () -> Unit = {}) {
         if (responseText.isBlank()) return
         viewModelScope.launch {
-            val existing = database.reflectionDao().getAll().firstOrNull { it.id == id } ?: return@launch
-            database.reflectionDao().updateReflection(
-                existing.copy(responseText = responseText.trim(), updatedAt = System.currentTimeMillis())
-            )
+            try {
+                val existing = database.reflectionDao().getAll().firstOrNull { it.id == id } ?: return@launch
+                database.reflectionDao().updateReflection(
+                    existing.copy(responseText = responseText.trim(), updatedAt = System.currentTimeMillis())
+                )
+                emitFeedback("Changes saved")
+                onSaved()
+            } catch (error: Exception) {
+                emitSaveError()
+            }
         }
     }
 
     fun deleteReflection(id: Long) {
-        viewModelScope.launch { database.reflectionDao().deleteReflection(id) }
+        viewModelScope.launch {
+            try {
+                database.reflectionDao().deleteReflection(id)
+                emitFeedback("Deleted successfully.")
+            } catch (error: Exception) {
+                emitDeleteError()
+            }
+        }
     }
 
     /** Applies a mood choice to today's journal entry when one exists; never creates an entry. */
@@ -335,11 +403,13 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
         targetDate: String?,
         progressType: GoalProgressType,
         manualTarget: Int?,
-        linkedRoutineIds: Set<Long>
+        linkedRoutineIds: Set<Long>,
+        onSaved: () -> Unit = {}
     ) {
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return
         viewModelScope.launch {
+            try {
             database.withTransaction {
                 val goalId = database.goalDao().insertGoal(
                     Goal(
@@ -357,27 +427,43 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
                     database.goalDao().insertLink(GoalRoutineLink(goalId, routineId))
                 }
             }
+            emitFeedback("Goal saved")
+            onSaved()
+            } catch (error: Exception) {
+                emitSaveError()
+            }
         }
     }
 
-    fun updateGoal(goal: Goal, linkedRoutineIds: Set<Long>) {
+    fun updateGoal(goal: Goal, linkedRoutineIds: Set<Long>, onSaved: () -> Unit = {}) {
         if (goal.title.isBlank()) return
         viewModelScope.launch {
-            database.withTransaction {
-                database.goalDao().updateGoal(goal.copy(title = goal.title.trim()))
-                database.goalDao().deleteLinksForGoal(goal.id)
-                linkedRoutineIds.forEach { routineId ->
-                    database.goalDao().insertLink(GoalRoutineLink(goal.id, routineId))
+            try {
+                database.withTransaction {
+                    database.goalDao().updateGoal(goal.copy(title = goal.title.trim()))
+                    database.goalDao().deleteLinksForGoal(goal.id)
+                    linkedRoutineIds.forEach { routineId ->
+                        database.goalDao().insertLink(GoalRoutineLink(goal.id, routineId))
+                    }
                 }
+                emitFeedback("Changes saved")
+                onSaved()
+            } catch (error: Exception) {
+                emitSaveError()
             }
         }
     }
 
     fun deleteGoal(id: Long) {
         viewModelScope.launch {
-            database.withTransaction {
-                database.goalDao().deleteLinksForGoal(id)
-                database.goalDao().deleteGoal(id)
+            try {
+                database.withTransaction {
+                    database.goalDao().deleteLinksForGoal(id)
+                    database.goalDao().deleteGoal(id)
+                }
+                emitFeedback("Deleted successfully.")
+            } catch (error: Exception) {
+                emitDeleteError()
             }
         }
     }
@@ -410,7 +496,14 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setTextAnalysisEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.setTextAnalysisEnabled(enabled) }
+        viewModelScope.launch {
+            try {
+                settingsRepository.setTextAnalysisEnabled(enabled)
+                emitFeedback("Changes saved")
+            } catch (error: Exception) {
+                emitSaveError()
+            }
+        }
     }
 
     // ---- Vault (encrypted backup) ----
@@ -458,95 +551,160 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
     fun gratitudeForDate(date: String): Flow<com.akshysasi.daylog.data.GratitudeEntry?> =
         database.gratitudeDao().observeForDate(date)
 
-    fun saveGratitude(date: String, promptId: String, promptText: String, responseText: String, emotionalScore: Int?) {
-        if (responseText.isBlank()) return
+    fun saveGratitude(date: String, items: List<String>, emotionalScore: Int?, onSaved: () -> Unit = {}) {
+        val cleaned = items.map { it.trim() }.filter { it.isNotEmpty() }
+        if (cleaned.isEmpty()) return
         viewModelScope.launch {
-            val safeScore = emotionalScore?.coerceIn(1, 10)
-            val existing = database.gratitudeDao().getForDate(date)
-            val scoreAt = when {
-                safeScore == null -> null
-                existing?.emotionalScore == safeScore -> existing.emotionalScoreAt ?: System.currentTimeMillis()
-                else -> System.currentTimeMillis()
-            }
-            val now = System.currentTimeMillis()
-            if (existing == null) {
-                database.gratitudeDao().insert(
-                    com.akshysasi.daylog.data.GratitudeEntry(
-                        date = date, promptId = promptId, promptText = promptText,
-                        responseText = responseText.trim(), emotionalScore = safeScore,
-                        emotionalScoreAt = scoreAt, createdAt = now, updatedAt = now
+            try {
+                val safeScore = emotionalScore?.coerceIn(1, 10)
+                val existing = database.gratitudeDao().getForDate(date)
+                val scoreAt = when {
+                    safeScore == null -> null
+                    existing?.emotionalScore == safeScore -> existing.emotionalScoreAt ?: System.currentTimeMillis()
+                    else -> System.currentTimeMillis()
+                }
+                val now = System.currentTimeMillis()
+                val encoded = GratitudeItems.encode(cleaned)
+                if (existing == null) {
+                    database.gratitudeDao().insert(
+                        com.akshysasi.daylog.data.GratitudeEntry(
+                            date = date, promptId = GratitudeItems.DAILY_PROMPT_ID,
+                            promptText = GratitudeItems.DAILY_PROMPT_TEXT,
+                            responseText = encoded, emotionalScore = safeScore,
+                            emotionalScoreAt = scoreAt, createdAt = now, updatedAt = now
+                        )
                     )
-                )
-            } else {
-                database.gratitudeDao().update(
-                    existing.copy(
-                        promptId = promptId, promptText = promptText, responseText = responseText.trim(),
-                        emotionalScore = safeScore, emotionalScoreAt = scoreAt, updatedAt = now
+                } else {
+                    database.gratitudeDao().update(
+                        existing.copy(
+                            promptId = GratitudeItems.DAILY_PROMPT_ID,
+                            promptText = GratitudeItems.DAILY_PROMPT_TEXT,
+                            responseText = encoded,
+                            emotionalScore = safeScore, emotionalScoreAt = scoreAt, updatedAt = now
+                        )
                     )
-                )
+                }
+                refreshWidgets()
+                emitFeedback("Gratitude saved")
+                onSaved()
+            } catch (error: Exception) {
+                emitSaveError()
             }
-            refreshWidgets()
         }
     }
 
-    fun updateGratitude(id: Long, responseText: String, emotionalScore: Int?) {
-        if (responseText.isBlank()) return
+    fun updateGratitude(id: Long, items: List<String>, emotionalScore: Int?, onSaved: () -> Unit = {}) {
+        val cleaned = items.map { it.trim() }.filter { it.isNotEmpty() }
+        if (cleaned.isEmpty()) return
         viewModelScope.launch {
-            val existing = database.gratitudeDao().getAll().firstOrNull { it.id == id } ?: return@launch
-            val safeScore = emotionalScore?.coerceIn(1, 10)
-            val scoreAt = when {
-                safeScore == null -> null
-                existing.emotionalScore == safeScore -> existing.emotionalScoreAt ?: System.currentTimeMillis()
-                else -> System.currentTimeMillis()
-            }
-            database.gratitudeDao().update(
-                existing.copy(
-                    responseText = responseText.trim(), emotionalScore = safeScore,
-                    emotionalScoreAt = scoreAt, updatedAt = System.currentTimeMillis()
+            try {
+                val existing = database.gratitudeDao().getAll().firstOrNull { it.id == id } ?: return@launch
+                val safeScore = emotionalScore?.coerceIn(1, 10)
+                val scoreAt = when {
+                    safeScore == null -> null
+                    existing.emotionalScore == safeScore -> existing.emotionalScoreAt ?: System.currentTimeMillis()
+                    else -> System.currentTimeMillis()
+                }
+                database.gratitudeDao().update(
+                    existing.copy(
+                        promptId = GratitudeItems.DAILY_PROMPT_ID,
+                        promptText = GratitudeItems.DAILY_PROMPT_TEXT,
+                        responseText = GratitudeItems.encode(cleaned),
+                        emotionalScore = safeScore,
+                        emotionalScoreAt = scoreAt, updatedAt = System.currentTimeMillis()
+                    )
                 )
-            )
-            refreshWidgets()
+                refreshWidgets()
+                emitFeedback("Changes saved")
+                onSaved()
+            } catch (error: Exception) {
+                emitSaveError()
+            }
         }
     }
 
     fun deleteGratitude(id: Long) {
         viewModelScope.launch {
-            database.gratitudeDao().delete(id)
-            refreshWidgets()
+            try {
+                database.gratitudeDao().delete(id)
+                refreshWidgets()
+                emitFeedback("Deleted successfully.")
+            } catch (error: Exception) {
+                emitDeleteError()
+            }
         }
     }
 
     // ---- Dreams / Music / Vocabulary ----
 
     fun dreams(): Flow<List<com.akshysasi.daylog.data.DreamEntry>> = database.dreamDao().observeAll()
-    fun saveDream(entry: com.akshysasi.daylog.data.DreamEntry) {
+    fun saveDream(entry: com.akshysasi.daylog.data.DreamEntry, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
-            if (entry.id == 0L) database.dreamDao().insert(entry) else database.dreamDao().update(entry)
+            try {
+                if (entry.id == 0L) database.dreamDao().insert(entry) else database.dreamDao().update(entry)
+                emitFeedback(if (entry.id == 0L) "Dream saved" else "Changes saved")
+                onSaved()
+            } catch (error: Exception) {
+                emitSaveError()
+            }
         }
     }
     fun deleteDream(id: Long) {
-        viewModelScope.launch { database.dreamDao().delete(id) }
+        viewModelScope.launch {
+            try {
+                database.dreamDao().delete(id)
+                emitFeedback("Deleted successfully.")
+            } catch (error: Exception) {
+                emitDeleteError()
+            }
+        }
     }
 
     fun musicEntries(): Flow<List<com.akshysasi.daylog.data.MusicEntry>> = database.musicDao().observeAll()
-    fun saveMusic(entry: com.akshysasi.daylog.data.MusicEntry) {
+    fun saveMusic(entry: com.akshysasi.daylog.data.MusicEntry, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
-            if (entry.id == 0L) database.musicDao().insert(entry) else database.musicDao().update(entry)
+            try {
+                if (entry.id == 0L) database.musicDao().insert(entry) else database.musicDao().update(entry)
+                emitFeedback(if (entry.id == 0L) "Music entry saved" else "Changes saved")
+                onSaved()
+            } catch (error: Exception) {
+                emitSaveError()
+            }
         }
     }
     fun deleteMusic(id: Long) {
-        viewModelScope.launch { database.musicDao().delete(id) }
+        viewModelScope.launch {
+            try {
+                database.musicDao().delete(id)
+                emitFeedback("Deleted successfully.")
+            } catch (error: Exception) {
+                emitDeleteError()
+            }
+        }
     }
 
     fun vocabularyEntries(): Flow<List<com.akshysasi.daylog.data.VocabularyEntry>> =
         database.vocabularyDao().observeAll()
-    fun saveVocabulary(entry: com.akshysasi.daylog.data.VocabularyEntry) {
+    fun saveVocabulary(entry: com.akshysasi.daylog.data.VocabularyEntry, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
-            if (entry.id == 0L) database.vocabularyDao().insert(entry) else database.vocabularyDao().update(entry)
+            try {
+                if (entry.id == 0L) database.vocabularyDao().insert(entry) else database.vocabularyDao().update(entry)
+                emitFeedback(if (entry.id == 0L) "Word saved" else "Changes saved")
+                onSaved()
+            } catch (error: Exception) {
+                emitSaveError()
+            }
         }
     }
     fun deleteVocabulary(id: Long) {
-        viewModelScope.launch { database.vocabularyDao().delete(id) }
+        viewModelScope.launch {
+            try {
+                database.vocabularyDao().delete(id)
+                emitFeedback("Deleted successfully.")
+            } catch (error: Exception) {
+                emitDeleteError()
+            }
+        }
     }
 
     fun lookupWord(word: String, onResult: (com.akshysasi.daylog.data.vocab.DictionaryLookupResult?) -> Unit) {
@@ -575,8 +733,9 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun saveWisdomReflection(wisdomId: String, reflectionText: String) {
+    fun saveWisdomReflection(wisdomId: String, reflectionText: String, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
+            try {
             val existing = database.wisdomDao().getForWisdom(wisdomId)
             val now = System.currentTimeMillis()
             if (existing == null) {
@@ -591,15 +750,21 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
                     existing.copy(reflectionText = reflectionText.trim().ifBlank { null }, updatedAt = now)
                 )
             }
+            emitFeedback("Reflection saved")
+            onSaved()
+            } catch (error: Exception) {
+                emitSaveError()
+            }
         }
     }
 
     fun personReflections(): Flow<List<com.akshysasi.daylog.data.PersonReflection>> =
         database.personDao().observeAll()
 
-    fun savePersonReflection(personId: String, weekStartDate: String, reflectionText: String) {
+    fun savePersonReflection(personId: String, weekStartDate: String, reflectionText: String, onSaved: () -> Unit = {}) {
         if (reflectionText.isBlank()) return
         viewModelScope.launch {
+            try {
             val existing = database.personDao().getForWeek(personId, weekStartDate)
             val now = System.currentTimeMillis()
             if (existing == null) {
@@ -614,11 +779,23 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
                     existing.copy(reflectionText = reflectionText.trim(), updatedAt = now)
                 )
             }
+            emitFeedback("Reflection saved")
+            onSaved()
+            } catch (error: Exception) {
+                emitSaveError()
+            }
         }
     }
 
     fun deletePersonReflection(id: Long) {
-        viewModelScope.launch { database.personDao().delete(id) }
+        viewModelScope.launch {
+            try {
+                database.personDao().delete(id)
+                emitFeedback("Deleted successfully.")
+            } catch (error: Exception) {
+                emitDeleteError()
+            }
+        }
     }
 
     // ---- Person of the Week: user-controlled selection ----
@@ -650,22 +827,34 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
                     createdAt = now, updatedAt = now
                 )
             )
+            emitFeedback("Person saved")
             onCreated(id)
         }
     }
 
-    fun updateCustomPerson(person: com.akshysasi.daylog.data.CustomPerson) {
+    fun updateCustomPerson(person: com.akshysasi.daylog.data.CustomPerson, onSaved: () -> Unit = {}) {
         if (person.name.isBlank()) return
         viewModelScope.launch {
-            database.customPersonDao().update(person.copy(updatedAt = System.currentTimeMillis()))
+            try {
+                database.customPersonDao().update(person.copy(updatedAt = System.currentTimeMillis()))
+                emitFeedback("Changes saved")
+                onSaved()
+            } catch (error: Exception) {
+                emitSaveError()
+            }
         }
     }
 
     fun deleteCustomPerson(id: Long) {
         viewModelScope.launch {
-            database.withTransaction {
-                database.personSelectionDao().deleteForPerson("custom:$id")
-                database.customPersonDao().delete(id)
+            try {
+                database.withTransaction {
+                    database.personSelectionDao().deleteForPerson("custom:$id")
+                    database.customPersonDao().delete(id)
+                }
+                emitFeedback("Deleted successfully.")
+            } catch (error: Exception) {
+                emitDeleteError()
             }
         }
     }
@@ -673,6 +862,7 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
     /** Sets (or replaces) the selection for one week. Reflections are never touched. */
     fun setPersonSelection(personKey: String, weekStartDate: String) {
         viewModelScope.launch {
+            try {
             database.personSelectionDao().upsertSelection(
                 com.akshysasi.daylog.data.PersonSelection(
                     personKey = personKey,
@@ -681,6 +871,10 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
                     source = if (personKey.startsWith("custom:")) "CUSTOM" else "BUNDLED"
                 )
             )
+            emitFeedback("Selection saved")
+            } catch (error: Exception) {
+                emitSaveError()
+            }
         }
     }
 

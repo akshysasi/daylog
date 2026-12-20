@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -25,9 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,8 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akshysasi.daylog.DaylogViewModel
 import com.akshysasi.daylog.data.GratitudeEntry
-import com.akshysasi.daylog.data.gratitude.GratitudePrompts
-import com.akshysasi.daylog.data.guided.PromptSelector
+import com.akshysasi.daylog.data.gratitude.GratitudeItems
 import java.time.LocalDate
 
 @Composable
@@ -49,31 +49,23 @@ fun GratitudeScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
     val entries by viewModel.gratitudeEntries().collectAsState(initial = emptyList())
     val todayEntry = entries.firstOrNull { it.date == todayIso }
 
-    var promptOffset by rememberSaveable { mutableStateOf(0) }
-    var responseText by rememberSaveable { mutableStateOf("") }
-    var scoreValue by rememberSaveable { mutableStateOf(0) }
+    val todayItems = remember(todayIso) { mutableStateListOf("", "", "") }
+    var scoreValue by remember(todayIso) { mutableStateOf(0) }
     var loadedForToday by remember(todayIso) { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<Long?>(null) }
-    var editText by remember { mutableStateOf("") }
+    val editItems = remember { mutableStateListOf<String>() }
     var editScoreValue by remember { mutableStateOf(0) }
     var deleteTarget by remember { mutableStateOf<GratitudeEntry?>(null) }
 
     LaunchedEffect(todayEntry) {
         if (!loadedForToday && todayEntry != null) {
-            responseText = todayEntry.responseText
+            val decoded = GratitudeItems.decode(todayEntry.responseText)
+            todayItems.clear()
+            todayItems.addAll(if (decoded.isEmpty()) listOf("", "", "") else decoded)
             scoreValue = todayEntry.emotionalScore ?: 0
             loadedForToday = true
         }
     }
-
-    val recentPromptIds = remember(entries, today) {
-        val weekAgo = today.minusDays(6).toString()
-        entries.filter { it.date >= weekAgo && it.date <= todayIso }.map { it.promptId }
-    }
-    val orderedPrompts = PromptSelector.rotate(GratitudePrompts.ALL, { it.id }, recentPromptIds, today)
-    val draftPrompt = orderedPrompts[Math.floorMod(promptOffset, orderedPrompts.size)]
-    val activePromptId = todayEntry?.promptId ?: draftPrompt.id
-    val activePromptText = todayEntry?.promptText ?: draftPrompt.text
 
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
@@ -95,18 +87,12 @@ fun GratitudeScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
         )
         Spacer(Modifier.height(28.dp))
 
-        SectionLabel("TODAY’S PROMPT")
-        Spacer(Modifier.height(12.dp))
-        Text(activePromptText, color = Color.White, fontSize = 24.sp, lineHeight = 33.sp, fontWeight = FontWeight.Light)
-        Spacer(Modifier.height(18.dp))
-        OutlinedTextField(
-            value = responseText,
-            onValueChange = { responseText = it },
-            modifier = Modifier.fillMaxWidth().height(140.dp),
-            placeholder = { Text("Write what you are grateful for…", color = colors.muted) },
-            shape = RoundedCornerShape(18.dp),
-            colors = daylogFieldColors()
+        Text(
+            "What are you grateful for today?",
+            color = Color.White, fontSize = 24.sp, lineHeight = 33.sp, fontWeight = FontWeight.Light
         )
+        Spacer(Modifier.height(18.dp))
+        GratitudeItemsEditor(items = todayItems)
         Spacer(Modifier.height(16.dp))
         Text(
             "HOW DO YOU FEEL NOW, AFTER WRITING?",
@@ -118,24 +104,16 @@ fun GratitudeScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
             onSelected = { scoreValue = it ?: 0 }
         )
         Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            if (todayEntry == null) {
-                TextButton(onClick = { promptOffset++ }) { Text("Another prompt", color = colors.muted) }
-            } else {
-                Spacer(Modifier.height(0.dp))
-            }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             PrimaryButton(
                 text = if (todayEntry == null) "Save gratitude" else "Save changes",
-                enabled = responseText.isNotBlank(),
+                enabled = todayItems.any { it.isNotBlank() },
                 onClick = {
                     viewModel.saveGratitude(
                         date = todayIso,
-                        promptId = activePromptId,
-                        promptText = activePromptText,
-                        responseText = responseText,
+                        items = todayItems.toList(),
                         emotionalScore = scoreValue.takeIf { it > 0 }
-                    )
-                    loadedForToday = true
+                    ) { loadedForToday = true }
                 }
             )
         }
@@ -160,14 +138,14 @@ fun GratitudeScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
                 history.forEach { entry ->
                     if (editingId == entry.id) {
                         NoirCard(Modifier.fillMaxWidth()) {
-                            Text(entry.promptText, color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(10.dp))
-                            OutlinedTextField(
-                                value = editText, onValueChange = { editText = it },
-                                modifier = Modifier.fillMaxWidth().height(110.dp),
-                                shape = RoundedCornerShape(14.dp), colors = daylogFieldColors()
+                            Text(
+                                formatJournalHeading(entry.date),
+                                color = colors.accent, fontSize = 12.sp,
+                                letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold
                             )
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(14.dp))
+                            GratitudeItemsEditor(items = editItems)
+                            Spacer(Modifier.height(14.dp))
                             Text("EMOTIONAL SCORE · OPTIONAL", color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                             Spacer(Modifier.height(8.dp))
                             ScorePicker(
@@ -177,13 +155,15 @@ fun GratitudeScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
                             Spacer(Modifier.height(8.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                 TextButton(onClick = { editingId = null }) { Text("Cancel", color = colors.muted) }
-                                TextButton(
+                                PrimaryButton(
+                                    text = "Save changes",
+                                    enabled = editItems.any { it.isNotBlank() },
                                     onClick = {
-                                        viewModel.updateGratitude(entry.id, editText, editScoreValue.takeIf { it > 0 })
-                                        editingId = null
-                                    },
-                                    enabled = editText.isNotBlank()
-                                ) { Text("Save", color = if (editText.isNotBlank()) colors.accent else colors.muted) }
+                                        viewModel.updateGratitude(
+                                            entry.id, editItems.toList(), editScoreValue.takeIf { it > 0 }
+                                        ) { editingId = null }
+                                    }
+                                )
                             }
                         }
                     } else {
@@ -193,16 +173,16 @@ fun GratitudeScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
                                 color = colors.accent, fontSize = 12.sp,
                                 letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold
                             )
-                            Spacer(Modifier.height(8.dp))
-                            Text(entry.promptText, color = colors.muted, fontSize = 13.sp)
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                entry.responseText,
-                                color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, lineHeight = 22.sp,
-                                maxLines = 4
-                            )
+                            Spacer(Modifier.height(10.dp))
+                            GratitudeItems.displayLines(entry.responseText).forEach { line ->
+                                Text(
+                                    line,
+                                    color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, lineHeight = 22.sp,
+                                    modifier = Modifier.padding(bottom = 4.dp)
+                                )
+                            }
                             entry.emotionalScore?.let { score ->
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(8.dp))
                                 Text(
                                     "After gratitude: $score/10 · ${scoreLabel(score)}",
                                     color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
@@ -212,7 +192,9 @@ fun GratitudeScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                 TextButton(onClick = {
                                     editingId = entry.id
-                                    editText = entry.responseText
+                                    editItems.clear()
+                                    val decoded = GratitudeItems.decode(entry.responseText)
+                                    editItems.addAll(if (decoded.isEmpty()) listOf("") else decoded)
                                     editScoreValue = entry.emotionalScore ?: 0
                                 }) { Text("Edit", color = colors.accent, fontSize = 13.sp) }
                                 TextButton(onClick = { deleteTarget = entry }) {
@@ -243,5 +225,39 @@ fun GratitudeScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
                 TextButton(onClick = { deleteTarget = null }) { Text("Cancel", color = colors.accent) }
             }
         )
+    }
+}
+
+@Composable
+private fun GratitudeItemsEditor(items: MutableList<String>) {
+    val colors = daylogColors()
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        items.forEachIndexed { index, item ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Text("•", color = colors.accent, fontSize = 18.sp, modifier = Modifier.padding(top = 14.dp))
+                Text(
+                    GratitudeItems.PREFIX,
+                    color = Color.White, fontSize = 15.sp,
+                    modifier = Modifier.padding(start = 8.dp, top = 16.dp)
+                )
+                OutlinedTextField(
+                    value = item,
+                    onValueChange = { items[index] = it },
+                    modifier = Modifier.weight(1f).padding(start = 8.dp),
+                    placeholder = { Text("…", color = colors.muted) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = daylogFieldColors()
+                )
+                if (items.size > 1) {
+                    IconButton(onClick = { items.removeAt(index) }) {
+                        Icon(Icons.Filled.Close, contentDescription = "Remove item", tint = colors.muted)
+                    }
+                }
+            }
+        }
+        TextButton(
+            onClick = { if (items.size < 10) items.add("") },
+            enabled = items.size < 10
+        ) { Text("+ Add another", color = colors.accent, fontSize = 13.sp) }
     }
 }

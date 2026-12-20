@@ -570,7 +570,7 @@ fun GoalForm(
                 onClick = {
                     val target = targetText.toIntOrNull()?.takeIf { it > 0 }
                     if (existing == null) {
-                        viewModel.createGoal(title, description, category, targetDate, progressType, target, linkedIds)
+                        viewModel.createGoal(title, description, category, targetDate, progressType, target, linkedIds, onSaved = onSaved)
                     } else {
                         viewModel.updateGoal(
                             existing.copy(
@@ -580,10 +580,10 @@ fun GoalForm(
                                 targetDate = targetDate,
                                 manualTarget = target
                             ),
-                            if (progressType == GoalProgressType.ROUTINE) linkedIds else emptySet()
+                            if (progressType == GoalProgressType.ROUTINE) linkedIds else emptySet(),
+                            onSaved = onSaved
                         )
                     }
-                    onSaved()
                 }
             )
         }

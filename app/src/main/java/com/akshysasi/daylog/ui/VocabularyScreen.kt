@@ -396,9 +396,9 @@ private fun VocabularyForm(
                             pronunciation = pronunciation.trim().ifBlank { null },
                             notes = notes.trim(), favourite = favourite,
                             createdAt = existing?.createdAt ?: now, updatedAt = now
-                        )
+                        ),
+                        onSaved = onSaved
                     )
-                    onSaved()
                 }
             )
         }

@@ -261,7 +261,7 @@ fun SettingsScreen(viewModel: DaylogViewModel, onOpenDataManagement: () -> Unit 
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Version", color = colors.muted, fontSize = 14.sp)
-                Text("0.7", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("0.7.1", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         Spacer(Modifier.height(32.dp))

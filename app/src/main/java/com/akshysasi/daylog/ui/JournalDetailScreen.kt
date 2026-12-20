@@ -107,7 +107,8 @@ fun JournalDetailScreen(viewModel: DaylogViewModel, date: String, onBack: () -> 
                             viewModel.saveJournal(
                                 date, editedText,
                                 com.akshysasi.daylog.data.Mood.fromName(editedMoodName),
-                                emotionalScore = editedScoreValue.takeIf { it > 0 }
+                                emotionalScore = editedScoreValue.takeIf { it > 0 },
+                                feedbackMessage = "Saved successfully"
                             )
                             editedText = ""
                             editedMoodName = null
@@ -155,7 +156,8 @@ fun JournalDetailScreen(viewModel: DaylogViewModel, date: String, onBack: () -> 
                                 viewModel.saveJournal(
                                     date, editedText,
                                     com.akshysasi.daylog.data.Mood.fromName(editedMoodName),
-                                    emotionalScore = editedScoreValue.takeIf { it > 0 }
+                                    emotionalScore = editedScoreValue.takeIf { it > 0 },
+                                    feedbackMessage = "Changes saved"
                                 )
                                 editing = false
                             }
