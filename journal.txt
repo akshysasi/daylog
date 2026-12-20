@@ -140,3 +140,38 @@ Tomorrow, I'll focus on integrating the real logo and checking how everything lo
 **Today's reflection:**
 Sometimes a project needs more than new features. It needs an identity and a purpose. Today, I feel like this project is finally becoming what I originally imagined.
 git
+
+# 20 December 2026
+
+Today was another milestone in the development of SOHO.
+
+We reached **SOHO v0.7.1**, an update that focused on making the app feel more complete and personal. One of the biggest changes was the new Gratitude Journal format. Instead of a single text box, it now starts with three gratitude entries, each with its own fixed “I am grateful for” prefix. I can add or remove entries while keeping the experience simple and organised.
+
+Another important addition was finally integrating the Thorfinn artwork as the SOHO logo. It gives the application a more recognisable identity and brings the visual direction closer to what I had imagined.
+
+We also worked on something that might seem small but makes a big difference: save feedback. Across the app, successful saves now provide visible confirmation, and failed saves should preserve the text instead of silently losing it.
+
+### Today's Progress
+
+- Completed the Gratitude Journal redesign.
+- Added the Thorfinn logo to the dashboard, About section and launcher icon.
+- Introduced consistent save confirmations across the app.
+- Improved error handling to preserve entries when saving fails.
+- Preserved existing gratitude entries and backup compatibility.
+- Verified the updated interface on the emulator.
+- Passed all **109 unit tests**.
+- Successfully built the updated APK.
+
+### What's Remaining
+
+The next step is proper physical-device testing. I still need to verify the launcher icon, gratitude entry creation and editing, emotional impact calculations, save confirmations, deletion behaviour and data persistence.
+
+There is no need to rush into another version before making sure this one works properly.
+
+### Today's Reminder
+
+Building something meaningful takes patience. Every small improvement brings the original idea closer to reality. I don't have to finish everything today; I just have to keep moving forward.
+
+**Suggested mood:** Good
+
+**Reflection prompt:** Am I enjoying the process of building SOHO, or am I becoming too focused on reaching the finish line?
