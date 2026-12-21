@@ -162,6 +162,18 @@ private val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
+private val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // Reflections (spontaneous thought journal): new table only.
+        // No existing table is altered and no data is rewritten.
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `reflections` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`title` TEXT, `content` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL)"
+        )
+    }
+}
+
 @Database(
     entities = [
         JournalEntry::class,
@@ -177,9 +189,10 @@ private val MIGRATION_4_5 = object : Migration(4, 5) {
         WisdomBookmark::class,
         PersonReflection::class,
         CustomPerson::class,
-        PersonSelection::class
+        PersonSelection::class,
+        ReflectionEntry::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class DaylogDatabase : RoomDatabase() {
@@ -195,11 +208,12 @@ abstract class DaylogDatabase : RoomDatabase() {
     abstract fun personDao(): PersonDao
     abstract fun customPersonDao(): CustomPersonDao
     abstract fun personSelectionDao(): PersonSelectionDao
+    abstract fun reflectionJournalDao(): ReflectionJournalDao
     companion object {
         @Volatile private var instance: DaylogDatabase? = null
         fun get(context: android.content.Context): DaylogDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, DaylogDatabase::class.java, "daylog.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build().also { instance = it }
         }
     }

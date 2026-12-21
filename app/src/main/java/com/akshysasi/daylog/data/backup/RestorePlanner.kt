@@ -9,6 +9,7 @@ import com.akshysasi.daylog.data.JournalEntry
 import com.akshysasi.daylog.data.MusicEntry
 import com.akshysasi.daylog.data.PersonReflection
 import com.akshysasi.daylog.data.PersonSelection
+import com.akshysasi.daylog.data.ReflectionEntry
 import com.akshysasi.daylog.data.ReflectionResponse
 import com.akshysasi.daylog.data.person.PersonCatalog
 import com.akshysasi.daylog.data.Routine
@@ -40,7 +41,8 @@ data class RestorePlan(
     val bookmarksToInsert: List<WisdomBookmark> = emptyList(),
     val personReflectionsToInsert: List<PersonReflection> = emptyList(),
     val customPeopleToInsert: List<CustomPerson> = emptyList(),
-    val selectionsToInsert: List<PersonSelection> = emptyList()
+    val selectionsToInsert: List<PersonSelection> = emptyList(),
+    val thoughtReflectionsToInsert: List<ReflectionEntry> = emptyList()
 )
 
 /**
@@ -77,7 +79,8 @@ object RestorePlanner {
         existingBookmarks: List<WisdomBookmark> = emptyList(),
         existingPersonReflections: List<PersonReflection> = emptyList(),
         existingCustomPeople: List<CustomPerson> = emptyList(),
-        existingSelections: List<PersonSelection> = emptyList()
+        existingSelections: List<PersonSelection> = emptyList(),
+        existingThoughtReflections: List<ReflectionEntry> = emptyList()
     ): RestorePlan {
         val data = checkNotNull(backup.data) { "Backup has no data section." }
         val backupEntries = data.journalEntries.orEmpty().map { it.toEntity(nowMillis) }
@@ -285,6 +288,12 @@ object RestorePlanner {
             }
         }
 
+        // Spontaneous reflections (v0.8): merge inserts only on a free id.
+        val effThoughtReflections = if (mode == RestoreMode.REPLACE) emptyList() else existingThoughtReflections
+        val thoughtReflectionsToInsert = mergeById(
+            effThoughtReflections, { it.id }, data.reflections.orEmpty().map { it.toEntity(nowMillis) }
+        )
+
         return RestorePlan(
             entriesToInsert = entriesToInsert,
             entriesSkipped = entriesSkipped,
@@ -305,7 +314,8 @@ object RestorePlanner {
             bookmarksToInsert = bookmarksToInsert,
             personReflectionsToInsert = personReflectionsToInsert,
             customPeopleToInsert = customPeopleToInsert,
-            selectionsToInsert = selectionsToInsert
+            selectionsToInsert = selectionsToInsert,
+            thoughtReflectionsToInsert = thoughtReflectionsToInsert
         )
     }
 }

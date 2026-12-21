@@ -318,6 +318,21 @@ object BackupValidator {
             checkTimestamp(label, selection.selectedAt, errors)
         }
 
+        val thoughtIds = mutableSetOf<Long>()
+        data.reflections.orEmpty().forEachIndexed { index, reflection ->
+            val label = "Reflection ${index + 1}"
+            val id = reflection.id
+            if (id == null || id <= 0) {
+                errors += "$label has a missing or invalid identifier."
+            } else if (!thoughtIds.add(id)) {
+                errors += "Duplicate reflection identifier $id."
+            }
+            if (reflection.content.isNullOrBlank()) errors += "$label is missing its content."
+            val created = reflection.createdAt
+            if (created == null || created < 0) errors += "$label has an invalid creation timestamp."
+            checkTimestamp(label, reflection.updatedAt, errors)
+        }
+
         data.settings?.let { settings ->
             val theme = settings.themeName
             if (theme != null && DaylogThemeChoice.entries.none { it.name.equals(theme, ignoreCase = true) }) {

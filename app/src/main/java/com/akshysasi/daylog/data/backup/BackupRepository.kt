@@ -22,7 +22,8 @@ data class RestoreOutcome(
     val gratitudesInserted: Int = 0,
     val dreamsInserted: Int = 0,
     val musicInserted: Int = 0,
-    val vocabularyInserted: Int = 0
+    val vocabularyInserted: Int = 0,
+    val thoughtsInserted: Int = 0
 )
 
 class BackupException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -51,6 +52,7 @@ class BackupRepository(
         val personReflections = database.personDao().getAll()
         val customPeople = database.customPersonDao().getAll()
         val selections = database.personSelectionDao().getAll()
+        val thoughts = database.reflectionJournalDao().getAll()
         DaylogBackupFile(
             app = DaylogVault.APP_ID,
             backupVersion = DaylogVault.CURRENT_BACKUP_VERSION,
@@ -71,7 +73,8 @@ class BackupRepository(
                 wisdomBookmarks = bookmarks.map { it.toBackupBookmark() },
                 personReflections = personReflections.map { it.toBackupPersonReflection() },
                 customPeople = customPeople.map { it.toBackupCustomPerson() },
-                personSelections = selections.map { it.toBackupSelection() }
+                personSelections = selections.map { it.toBackupSelection() },
+                reflections = thoughts.map { it.toBackupReflection() }
             )
         )
     }
@@ -109,6 +112,7 @@ class BackupRepository(
                 database.personDao().deleteAll()
                 database.personSelectionDao().deleteAll()
                 database.customPersonDao().deleteAll()
+                database.reflectionJournalDao().deleteAll()
                 database.routineDao().deleteAllRoutines()
                 database.journalDao().deleteAll()
             }
@@ -131,6 +135,8 @@ class BackupRepository(
                 if (mode == RestoreMode.REPLACE) emptyList() else database.customPersonDao().getAll()
             val existingSelections =
                 if (mode == RestoreMode.REPLACE) emptyList() else database.personSelectionDao().getAll()
+            val existingThoughts =
+                if (mode == RestoreMode.REPLACE) emptyList() else database.reflectionJournalDao().getAll()
 
             val plan = RestorePlanner.plan(
                 mode = mode,
@@ -149,7 +155,8 @@ class BackupRepository(
                 existingBookmarks = existingBookmarks,
                 existingPersonReflections = existingPersonReflections,
                 existingCustomPeople = existingCustomPeople,
-                existingSelections = existingSelections
+                existingSelections = existingSelections,
+                existingThoughtReflections = existingThoughts
             )
 
             plan.routinesToInsert.forEach { routine ->
@@ -205,6 +212,10 @@ class BackupRepository(
                 val insertedId = database.personSelectionDao().upsertSelection(entry)
                 check(insertedId == entry.id) { "Person selection insert returned unexpected id $insertedId (expected ${entry.id})." }
             }
+            plan.thoughtReflectionsToInsert.forEach { entry ->
+                val insertedId = database.reflectionJournalDao().insert(entry)
+                check(insertedId == entry.id) { "Reflection insert returned unexpected id $insertedId (expected ${entry.id})." }
+            }
 
             outcome = RestoreOutcome(
                 entriesInserted = plan.entriesToInsert.size,
@@ -218,7 +229,8 @@ class BackupRepository(
                 gratitudesInserted = plan.gratitudesToInsert.size,
                 dreamsInserted = plan.dreamsToInsert.size,
                 musicInserted = plan.musicToInsert.size,
-                vocabularyInserted = plan.vocabularyToInsert.size
+                vocabularyInserted = plan.vocabularyToInsert.size,
+                thoughtsInserted = plan.thoughtReflectionsToInsert.size
             )
         }
 
@@ -264,6 +276,7 @@ class BackupRepository(
             database.personDao().deleteAll()
             database.personSelectionDao().deleteAll()
             database.customPersonDao().deleteAll()
+            database.reflectionJournalDao().deleteAll()
             database.routineDao().deleteAllRoutines()
             database.journalDao().deleteAll()
         }

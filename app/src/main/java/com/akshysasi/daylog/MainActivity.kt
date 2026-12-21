@@ -60,6 +60,9 @@ import com.akshysasi.daylog.ui.JournalSearchScreen
 import com.akshysasi.daylog.ui.LocalDaylogColors
 import com.akshysasi.daylog.ui.MusicScreen
 import com.akshysasi.daylog.ui.PersonScreen
+import com.akshysasi.daylog.ui.ReflectionDetailScreen
+import com.akshysasi.daylog.ui.ReflectionEditorScreen
+import com.akshysasi.daylog.ui.ReflectionsScreen
 import com.akshysasi.daylog.ui.SettingsScreen
 import com.akshysasi.daylog.ui.VocabularyScreen
 import com.akshysasi.daylog.ui.WisdomScreen
@@ -84,6 +87,11 @@ private const val ROUTE_PERSON = "person"
 private const val ROUTE_MUSIC = "music"
 private const val ROUTE_DREAMS = "dreams"
 private const val ROUTE_VOCABULARY = "vocabulary"
+private const val ROUTE_REFLECTIONS = "reflections"
+private const val ROUTE_REFLECTION_NEW = "reflections/new"
+private const val ROUTE_REFLECTION_DETAIL = "reflections/{id}"
+private const val ROUTE_REFLECTION_EDIT = "reflections/{id}/edit"
+private const val ARG_REFLECTION_ID = "id"
 private const val ARG_GOAL_ID = "id"
 private const val ARG_DATE = "date"
 
@@ -194,6 +202,7 @@ private fun DaylogApp(viewModel: DaylogViewModel, sharedText: String? = null, on
                         viewModel = viewModel,
                         onOpenSettings = { navController.navigate(ROUTE_SETTINGS) },
                         onOpenDiary = { navController.navigate(ROUTE_DIARY) },
+                        onOpenReflections = { navController.navigate(ROUTE_REFLECTIONS) },
                         onOpenGratitude = { navController.navigate(ROUTE_GRATITUDE) },
                         onOpenHabits = { navController.navigate(ROUTE_HABITS) },
                         onOpenWisdom = { navController.navigate(ROUTE_WISDOM) },
@@ -238,6 +247,44 @@ private fun DaylogApp(viewModel: DaylogViewModel, sharedText: String? = null, on
                 }
                 composable(ROUTE_VOCABULARY) {
                     VocabularyScreen(viewModel, onBack = { navController.popBackStack() })
+                }
+                composable(ROUTE_REFLECTIONS) {
+                    ReflectionsScreen(
+                        viewModel = viewModel,
+                        onBack = { navController.popBackStack() },
+                        onOpenReflection = { id -> navController.navigate("reflections/$id") },
+                        onNewReflection = { navController.navigate(ROUTE_REFLECTION_NEW) }
+                    )
+                }
+                composable(ROUTE_REFLECTION_NEW) {
+                    ReflectionEditorScreen(viewModel, reflectionId = null, onBack = { navController.popBackStack() })
+                }
+                composable(
+                    ROUTE_REFLECTION_DETAIL,
+                    arguments = listOf(navArgument(ARG_REFLECTION_ID) { type = NavType.LongType })
+                ) { backStackEntry: NavBackStackEntry ->
+                    val reflectionId = backStackEntry.arguments?.getLong(ARG_REFLECTION_ID)
+                    if (reflectionId != null) {
+                        ReflectionDetailScreen(
+                            viewModel = viewModel,
+                            reflectionId = reflectionId,
+                            onBack = { navController.popBackStack() },
+                            onEdit = { navController.navigate("reflections/$reflectionId/edit") }
+                        )
+                    }
+                }
+                composable(
+                    ROUTE_REFLECTION_EDIT,
+                    arguments = listOf(navArgument(ARG_REFLECTION_ID) { type = NavType.LongType })
+                ) { backStackEntry: NavBackStackEntry ->
+                    val reflectionId = backStackEntry.arguments?.getLong(ARG_REFLECTION_ID)
+                    if (reflectionId != null) {
+                        ReflectionEditorScreen(
+                            viewModel = viewModel,
+                            reflectionId = reflectionId,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
                 }
                 composable(ROUTE_GUIDED) {
                     GuidedJournalScreen(viewModel, onBack = { navController.popBackStack() })

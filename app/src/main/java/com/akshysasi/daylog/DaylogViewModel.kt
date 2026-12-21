@@ -882,6 +882,72 @@ class DaylogViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { database.personSelectionDao().deleteForWeek(weekStartDate) }
     }
 
+    // ---- Reflections (spontaneous thoughts) ----
+
+    private val reflectionsRepository = com.akshysasi.daylog.data.ReflectionsRepository(database.reflectionJournalDao())
+
+    fun reflections(): Flow<List<com.akshysasi.daylog.data.ReflectionEntry>> = reflectionsRepository.observeAll()
+
+    fun reflectionCount(): Flow<Int> = reflectionsRepository.observeCount()
+
+    fun reflectionById(id: Long): Flow<com.akshysasi.daylog.data.ReflectionEntry?> = reflectionsRepository.observeById(id)
+
+    fun searchReflections(query: String): Flow<List<com.akshysasi.daylog.data.ReflectionEntry>> =
+        reflectionsRepository.search(query)
+
+    fun createThought(title: String?, content: String, onSaved: () -> Unit = {}, onFinished: () -> Unit = {}) {
+        if (content.isBlank()) {
+            onFinished()
+            return
+        }
+        viewModelScope.launch {
+            try {
+                reflectionsRepository.create(title, content, System.currentTimeMillis())
+                emitFeedback("Reflection saved.")
+                onSaved()
+            } catch (error: Exception) {
+                emitSaveError()
+            } finally {
+                onFinished()
+            }
+        }
+    }
+
+    fun updateThought(
+        existing: com.akshysasi.daylog.data.ReflectionEntry,
+        title: String?,
+        content: String,
+        onSaved: () -> Unit = {},
+        onFinished: () -> Unit = {}
+    ) {
+        if (content.isBlank()) {
+            onFinished()
+            return
+        }
+        viewModelScope.launch {
+            try {
+                reflectionsRepository.update(existing, title, content, System.currentTimeMillis())
+                emitFeedback("Changes saved.")
+                onSaved()
+            } catch (error: Exception) {
+                emitSaveError()
+            } finally {
+                onFinished()
+            }
+        }
+    }
+
+    fun deleteThought(id: Long) {
+        viewModelScope.launch {
+            try {
+                reflectionsRepository.delete(id)
+                emitFeedback("Reflection deleted.")
+            } catch (error: Exception) {
+                emitDeleteError()
+            }
+        }
+    }
+
     private suspend fun refreshWidgets() {
         withContext(Dispatchers.IO) {
             try {

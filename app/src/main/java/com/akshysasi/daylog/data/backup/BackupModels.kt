@@ -10,6 +10,7 @@ import com.akshysasi.daylog.data.JournalEntry
 import com.akshysasi.daylog.data.MusicEntry
 import com.akshysasi.daylog.data.PersonReflection
 import com.akshysasi.daylog.data.PersonSelection
+import com.akshysasi.daylog.data.ReflectionEntry
 import com.akshysasi.daylog.data.ReflectionResponse
 import com.akshysasi.daylog.data.Routine
 import com.akshysasi.daylog.data.RoutineCompletion
@@ -35,8 +36,8 @@ object DaylogVault {
     const val APP_ID = "SOHO"
     const val LEGACY_APP_ID = "Daylog"
     val ACCEPTED_APP_IDS: Set<String> = setOf(APP_ID, LEGACY_APP_ID)
-    const val CURRENT_BACKUP_VERSION = 5
-    val SUPPORTED_BACKUP_VERSIONS: Set<Int> = setOf(1, 2, 3, 4, 5)
+    const val CURRENT_BACKUP_VERSION = 6
+    val SUPPORTED_BACKUP_VERSIONS: Set<Int> = setOf(1, 2, 3, 4, 5, 6)
     const val FORMAT_PLAIN_JSON = "plain-json"
 }
 
@@ -64,7 +65,16 @@ data class BackupData(
     var wisdomBookmarks: List<BackupWisdomBookmark>? = null,
     var personReflections: List<BackupPersonReflection>? = null,
     var customPeople: List<BackupCustomPerson>? = null,
-    var personSelections: List<BackupPersonSelection>? = null
+    var personSelections: List<BackupPersonSelection>? = null,
+    var reflections: List<BackupReflectionEntry>? = null
+)
+
+data class BackupReflectionEntry(
+    var id: Long? = null,
+    var title: String? = null,
+    var content: String? = null,
+    var createdAt: Long? = null,
+    var updatedAt: Long? = null
 )
 
 data class BackupCustomPerson(
@@ -401,4 +411,13 @@ fun PersonSelection.toBackupSelection(): BackupPersonSelection = BackupPersonSel
 fun BackupPersonSelection.toEntity(fallbackTime: Long): PersonSelection = PersonSelection(
     id = id ?: 0L, personKey = personKey.orEmpty(), weekStartDate = weekStartDate.orEmpty(),
     selectedAt = selectedAt ?: fallbackTime, source = source.orEmpty()
+)
+
+fun ReflectionEntry.toBackupReflection(): BackupReflectionEntry = BackupReflectionEntry(
+    id = id, title = title, content = content, createdAt = createdAt, updatedAt = updatedAt
+)
+
+fun BackupReflectionEntry.toEntity(fallbackTime: Long): ReflectionEntry = ReflectionEntry(
+    id = id ?: 0L, title = title, content = content.orEmpty(),
+    createdAt = createdAt ?: fallbackTime, updatedAt = updatedAt ?: fallbackTime
 )

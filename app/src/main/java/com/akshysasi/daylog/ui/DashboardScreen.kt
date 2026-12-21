@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
@@ -59,6 +60,7 @@ fun DashboardScreen(
     viewModel: DaylogViewModel,
     onOpenSettings: () -> Unit,
     onOpenDiary: () -> Unit,
+    onOpenReflections: () -> Unit,
     onOpenGratitude: () -> Unit,
     onOpenHabits: () -> Unit,
     onOpenWisdom: () -> Unit,
@@ -79,6 +81,7 @@ fun DashboardScreen(
     val music by viewModel.musicEntries().collectAsState(initial = emptyList())
     val dreams by viewModel.dreams().collectAsState(initial = emptyList())
     val vocabulary by viewModel.vocabularyEntries().collectAsState(initial = emptyList())
+    val reflectionCount by viewModel.reflectionCount().collectAsState(initial = 0)
     val selections by viewModel.personSelections().collectAsState(initial = emptyList())
     val customPeople by viewModel.customPeople().collectAsState(initial = emptyList())
 
@@ -144,6 +147,7 @@ fun DashboardScreen(
 
         val cards = listOf(
             ActivityCard(icon = Icons.AutoMirrored.Filled.MenuBook, title = "Diary Log", status = if (diaryDone) "Today written" else "Write today’s entry", onClick = onOpenDiary),
+            ActivityCard(icon = Icons.Filled.Psychology, title = "Reflections", status = if (reflectionCount == 0) "Capture thoughts as they come." else "$reflectionCount saved", onClick = onOpenReflections),
             ActivityCard(icon = Icons.Filled.Favorite, title = "Gratitude Journal", status = if (gratitudeDone) "Done today" else "Not yet today", onClick = onOpenGratitude),
             ActivityCard(icon = Icons.Filled.CheckCircle, title = "Habit Tracker", status = "$completedToday of ${routines.size} today", onClick = onOpenHabits),
             ActivityCard(icon = Icons.Filled.Lightbulb, title = "Words of Wisdom", status = wisdom.author, onClick = onOpenWisdom),

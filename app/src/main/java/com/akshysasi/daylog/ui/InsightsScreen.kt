@@ -49,6 +49,7 @@ fun InsightsScreen(viewModel: DaylogViewModel) {
     val completions by viewModel.allCompletions().collectAsState(initial = null)
     val reflections by viewModel.allReflections().collectAsState(initial = null)
     val gratitudes by viewModel.gratitudeEntries().collectAsState(initial = null)
+    val thoughtCount by viewModel.reflectionCount().collectAsState(initial = 0)
     val settings by viewModel.settings.collectAsState()
 
     Column(
@@ -352,6 +353,7 @@ fun InsightsScreen(viewModel: DaylogViewModel) {
             InsightStatRow("Average entries per week", String.format(Locale.getDefault(), "%.1f", journalInsights.averageEntriesPerWeek))
             InsightStatRow("Current writing streak", "${journalInsights.currentWritingStreak} days")
             InsightStatRow("Longest writing streak", "${journalInsights.longestWritingStreak} days")
+            InsightStatRow("Reflections saved", thoughtCount.toString())
             InsightStatRow(
                 "Most active weekday",
                 journalInsights.mostActiveWeekday?.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()) ?: "—"
