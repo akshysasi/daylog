@@ -184,3 +184,44 @@ Building something meaningful takes patience. Every small improvement brings the
 **Suggested mood:** Good
 
 **Reflection prompt:** Am I enjoying the process of building SOHO, or am I becoming too focused on reaching the finish line?
+
+# 21 December 2026
+
+Today, SOHO took another step towards becoming the personal space I originally imagined.
+
+We successfully implemented **SOHO v0.8**, introducing a completely new activity called Reflections.
+
+The idea behind it is simple: sometimes thoughts come to me at random moments. They might be realisations, observations, questions, ideas or things I just need to get off my mind. Not every thought belongs in my daily diary, and not every reflection needs to follow a guided prompt.
+
+That's why Reflections exists.
+
+Unlike the Diary or Guided Reflection, this feature has no schedule. I can write whenever I want, as many times as I want. There are no streaks, reminders or expectations. It simply gives my thoughts somewhere to stay.
+
+### Today's Progress
+
+- Introduced the standalone Reflections activity.
+- Added Reflections to the SOHO dashboard.
+- Implemented optional titles and multiline writing.
+- Added support for multiple reflections on the same day.
+- Implemented reflection history with chronological ordering.
+- Added editing, deletion and search functionality.
+- Added creation and modification timestamps.
+- Integrated Reflections into JSON and encrypted Vault backups.
+- Added a new Room database migration from v5 to v6.
+- Preserved compatibility with older backups.
+- Passed all **119 unit tests**.
+- Successfully built SOHO v0.8 (approximately 23.7 MB).
+
+### What's Remaining
+
+The emulator's recurring System UI issue prevented complete visual testing. I still need to verify the new feature on my physical phone, particularly saving, editing, deleting, searching and backup restoration.
+
+### A Thought for Today
+
+Not every thought needs an immediate answer. Some thoughts just need to be acknowledged, understood and preserved.
+
+Perhaps that's what Reflections is really about — giving myself the space to think without expecting myself to have everything figured out.
+
+**Suggested mood:** Good
+
+**Reflection prompt:** Am I giving myself enough space to understand my thoughts, rather than constantly trying to make sense of everything?
