@@ -50,6 +50,7 @@ import com.akshysasi.daylog.ui.GoalDetailScreen
 import com.akshysasi.daylog.ui.GoalsScreen
 import com.akshysasi.daylog.ui.GuidedJournalScreen
 import com.akshysasi.daylog.ui.DreamsScreen
+import com.akshysasi.daylog.ui.GratitudePastEntryScreen
 import com.akshysasi.daylog.ui.GratitudeScreen
 import com.akshysasi.daylog.ui.HabitTrackerScreen
 import com.akshysasi.daylog.ui.HomeScreen
@@ -92,6 +93,8 @@ private const val ROUTE_REFLECTION_NEW = "reflections/new"
 private const val ROUTE_REFLECTION_DETAIL = "reflections/{id}"
 private const val ROUTE_REFLECTION_EDIT = "reflections/{id}/edit"
 private const val ARG_REFLECTION_ID = "id"
+private const val ROUTE_GRATITUDE_PAST = "gratitude/{date}/write"
+private const val ARG_GRATITUDE_DATE = "date"
 private const val ARG_GOAL_ID = "id"
 private const val ARG_DATE = "date"
 
@@ -223,7 +226,26 @@ private fun DaylogApp(viewModel: DaylogViewModel, sharedText: String? = null, on
                     )
                 }
                 composable(ROUTE_GRATITUDE) {
-                    GratitudeScreen(viewModel, onBack = { navController.popBackStack() })
+                    GratitudeScreen(
+                        viewModel = viewModel,
+                        onBack = { navController.popBackStack() },
+                        onAddPastGratitude = { date -> navController.navigate("gratitude/$date/write") },
+                        onOpenExistingGratitude = { _ -> navController.popBackStack() }
+                    )
+                }
+                composable(
+                    ROUTE_GRATITUDE_PAST,
+                    arguments = listOf(navArgument(ARG_GRATITUDE_DATE) { type = NavType.StringType })
+                ) { backStackEntry: NavBackStackEntry ->
+                    val date = backStackEntry.arguments?.getString(ARG_GRATITUDE_DATE)
+                    if (date != null) {
+                        GratitudePastEntryScreen(
+                            viewModel = viewModel,
+                            dateIso = date,
+                            onBack = { navController.popBackStack() },
+                            onOpenExisting = { navController.popBackStack() }
+                        )
+                    }
                 }
                 composable(ROUTE_HABITS) {
                     HabitTrackerScreen(viewModel, onBack = { navController.popBackStack() })

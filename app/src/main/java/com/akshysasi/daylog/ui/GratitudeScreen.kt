@@ -41,8 +41,127 @@ import com.akshysasi.daylog.data.GratitudeEntry
 import com.akshysasi.daylog.data.gratitude.GratitudeItems
 import java.time.LocalDate
 
+/** Reusable gratitude editor for a specific date (today's inline editor mirrors this shape). */
 @Composable
-fun GratitudeScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
+fun GratitudeEditorCard(
+    date: LocalDate,
+    initialItems: List<String>,
+    initialScore: Int?,
+    saveLabel: String,
+    onSave: (List<String>, Int?) -> Unit
+) {
+    val colors = daylogColors()
+    val items = remember(date) { mutableStateListOf("", "", "").apply { clear(); addAll(if (initialItems.isEmpty()) listOf("", "", "") else initialItems) } }
+    var scoreValue by remember(date) { mutableStateOf(initialScore ?: 0) }
+
+    Column {
+        Text(formatFullDate(date), color = colors.muted, fontSize = 14.sp)
+        Spacer(Modifier.height(20.dp))
+        Text(
+            "What are you grateful for today?",
+            color = Color.White, fontSize = 24.sp, lineHeight = 33.sp, fontWeight = FontWeight.Light
+        )
+        Spacer(Modifier.height(18.dp))
+        GratitudeItemsEditor(items = items)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "HOW DO YOU FEEL NOW, AFTER WRITING?",
+            color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        ScorePicker(
+            selected = scoreValue.takeIf { it > 0 },
+            onSelected = { scoreValue = it ?: 0 }
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            PrimaryButton(
+                text = saveLabel,
+                enabled = items.any { it.isNotBlank() },
+                onClick = { onSave(items.toList(), scoreValue.takeIf { it > 0 }) }
+            )
+        }
+    }
+}
+
+@Composable
+fun GratitudePastEntryScreen(
+    viewModel: DaylogViewModel,
+    dateIso: String,
+    onBack: () -> Unit,
+    onOpenExisting: (String) -> Unit
+) {
+    val colors = daylogColors()
+    val date = remember(dateIso) { parseJournalDate(dateIso) ?: LocalDate.now() }
+    val entries by viewModel.gratitudeEntries().collectAsState(initial = emptyList())
+    val existing = entries.firstOrNull { it.date == dateIso }
+    var showExistingDialog by remember(dateIso) { mutableStateOf(false) }
+
+    LaunchedEffect(existing?.id) {
+        if (existing != null) showExistingDialog = true
+    }
+
+    Column(
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 24.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.accent)
+            }
+            Text("Gratitude Journal", color = Color.White, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Light)
+        }
+        Spacer(Modifier.height(20.dp))
+        if (existing != null) {
+            Text("A gratitude entry already exists for ${formatFullDate(date)}.", color = colors.muted, fontSize = 15.sp, lineHeight = 22.sp)
+        } else {
+            GratitudeEditorCard(
+                date = date,
+                initialItems = emptyList(),
+                initialScore = null,
+                saveLabel = "Save gratitude",
+                onSave = { items, score ->
+                    viewModel.saveGratitude(dateIso, items, score) { onBack() }
+                }
+            )
+        }
+        Spacer(Modifier.height(32.dp))
+    }
+
+    if (showExistingDialog && existing != null) {
+        AlertDialog(
+            onDismissRequest = { showExistingDialog = false },
+            containerColor = colors.surface,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text("Gratitude already exists", color = Color.White) },
+            text = {
+                Text(
+                    "There is already a gratitude entry for ${formatFullDate(date)}. Open it to edit, or choose another date.",
+                    color = colors.muted
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExistingDialog = false
+                    onOpenExisting(dateIso)
+                }) { Text("Open existing entry", color = colors.accent) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExistingDialog = false; onBack() }) {
+                    Text("Choose another date", color = colors.muted)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+fun GratitudeScreen(
+    viewModel: DaylogViewModel,
+    onBack: () -> Unit,
+    onAddPastGratitude: (String) -> Unit = {},
+    onOpenExistingGratitude: (String) -> Unit = {}
+) {
     val colors = daylogColors()
     val today = remember { LocalDate.now() }
     val todayIso = today.toString()
@@ -56,6 +175,8 @@ fun GratitudeScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
     val editItems = remember { mutableStateListOf<String>() }
     var editScoreValue by remember { mutableStateOf(0) }
     var deleteTarget by remember { mutableStateOf<GratitudeEntry?>(null) }
+    var showPastPicker by remember { mutableStateOf(false) }
+    var existingGratitudeDate by remember { mutableStateOf<LocalDate?>(null) }
 
     LaunchedEffect(todayEntry) {
         if (!loadedForToday && todayEntry != null) {
@@ -85,7 +206,14 @@ fun GratitudeScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
             else "Done for today. Thank you for noticing.",
             color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
         )
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = { showPastPicker = true }) {
+                Text("Add Past Gratitude", color = colors.accent, fontSize = 14.sp)
+                Text("  +", color = colors.muted, fontSize = 14.sp)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
 
         Text(
             "What are you grateful for today?",
@@ -207,6 +335,43 @@ fun GratitudeScreen(viewModel: DaylogViewModel, onBack: () -> Unit) {
             }
         }
         Spacer(Modifier.height(32.dp))
+    }
+
+    if (showPastPicker) {
+        PastDatePickerDialog(
+            title = "Add past gratitude",
+            onDismiss = { showPastPicker = false },
+            onDatePicked = { picked ->
+                showPastPicker = false
+                val exists = entries.any { it.date == picked.toString() }
+                if (exists) existingGratitudeDate = picked else onAddPastGratitude(picked.toString())
+            }
+        )
+    }
+
+    existingGratitudeDate?.let { date ->
+        AlertDialog(
+            onDismissRequest = { existingGratitudeDate = null },
+            containerColor = colors.surface,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text("Gratitude already exists", color = Color.White) },
+            text = {
+                Text(
+                    "There is already a gratitude entry for ${formatFullDate(date)}. Open it to edit, or choose another date.",
+                    color = colors.muted
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { existingGratitudeDate = null; onOpenExistingGratitude(date.toString()) }) {
+                    Text("Open existing entry", color = colors.accent)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { existingGratitudeDate = null; showPastPicker = true }) {
+                    Text("Choose another date", color = colors.muted)
+                }
+            }
+        )
     }
 
     deleteTarget?.let { entry ->

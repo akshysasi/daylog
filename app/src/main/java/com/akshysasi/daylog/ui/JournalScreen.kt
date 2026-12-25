@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -60,6 +61,8 @@ fun JournalScreen(
     var mode by rememberSaveable { mutableStateOf("calendar") }
     var displayedMonthName by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
     var writePromptDate by remember { mutableStateOf<LocalDate?>(null) }
+    var showPastPicker by remember { mutableStateOf(false) }
+    var existingEntryDate by remember { mutableStateOf<LocalDate?>(null) }
     val today = remember { LocalDate.now() }
     val displayedMonth = remember(displayedMonthName) {
         runCatching { YearMonth.parse(displayedMonthName) }.getOrElse { YearMonth.from(today) }
@@ -73,8 +76,13 @@ fun JournalScreen(
                 Spacer(Modifier.height(8.dp))
                 Text("Every entry, kept in order.", color = colors.muted, fontSize = 15.sp, lineHeight = 22.sp)
             }
-            IconButton(onClick = onOpenSearch) {
-                Icon(Icons.Filled.Search, contentDescription = "Search journal", tint = colors.muted)
+            Row(verticalAlignment = Alignment.Top) {
+                IconButton(onClick = { showPastPicker = true }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Add past entry", tint = colors.muted)
+                }
+                IconButton(onClick = onOpenSearch) {
+                    Icon(Icons.Filled.Search, contentDescription = "Search journal", tint = colors.muted)
+                }
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -82,7 +90,14 @@ fun JournalScreen(
             mode = mode,
             onModeChange = { mode = it }
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = { showPastPicker = true }) {
+                Text("Add Past Entry", color = colors.accent, fontSize = 14.sp)
+                Text("  +", color = colors.muted, fontSize = 14.sp)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
 
         when {
             entries == null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -136,6 +151,43 @@ fun JournalScreen(
                 }
             }
         }
+    }
+
+    if (showPastPicker) {
+        PastDatePickerDialog(
+            title = "Add past entry",
+            onDismiss = { showPastPicker = false },
+            onDatePicked = { picked ->
+                showPastPicker = false
+                val exists = entries.orEmpty().any { it.date == picked.toString() }
+                if (exists) existingEntryDate = picked else onWriteEntryForDate(picked.toString())
+            }
+        )
+    }
+
+    existingEntryDate?.let { date ->
+        AlertDialog(
+            onDismissRequest = { existingEntryDate = null },
+            containerColor = colors.surface,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text("Entry already exists", color = Color.White) },
+            text = {
+                Text(
+                    "There is already a journal entry for ${formatFullDate(date)}. Open it to edit, or choose another date.",
+                    color = colors.muted
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { existingEntryDate = null; onOpenEntry(date.toString()) }) {
+                    Text("Open existing entry", color = colors.accent)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { existingEntryDate = null; showPastPicker = true }) {
+                    Text("Choose another date", color = colors.muted)
+                }
+            }
+        )
     }
 
     writePromptDate?.let { date ->

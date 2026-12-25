@@ -22,6 +22,11 @@ is cut. The placeholder vector drawable soho_logo.xml is removed by this
 script once a real soho_logo.webp exists in drawable-nodpi, so delete
 drawable/soho_logo.xml manually if the build complains about a duplicate
 resource name (Android prefers the density-qualified one).
+
+v0.9 logo refinement: --zoom (default 1.06) crops an even ~6% margin from
+every edge of the artwork before any other step, removing the thin dark
+edge stripes/padding while preserving proportions and centring. The source
+image itself is never modified.
 """
 import argparse
 import pathlib
@@ -49,13 +54,33 @@ ADAPTIVE_SIZES = {
 }
 
 
-def square_crop(image: Image.Image, top_fraction: float) -> Image.Image:
+def square_crop(image: Image.Image, top_fraction: float, zoom: float = 1.0) -> Image.Image:
+    """Largest centred square, optionally zoomed in by cropping an even margin.
+
+    zoom > 1.0 crops (zoom-1)/2 of the width/height from every edge, removing
+    outer padding/stripes while keeping the subject centred at the same aspect.
+    """
     width, height = image.size
     side = min(width, height)
+    if zoom > 1.0:
+        trimmed = int(side / zoom)
+        side = max(1, trimmed)
     left = (width - side) // 2
     top = int((height - side) * top_fraction)
     top = max(0, min(top, height - side))
     return image.crop((left, top, left + side, top + side))
+
+
+def zoom_crop(image: Image.Image, zoom: float) -> Image.Image:
+    """Crop an even margin from all four edges (proportions preserved)."""
+    if zoom <= 1.0:
+        return image
+    width, height = image.size
+    crop_w = int(width / zoom)
+    crop_h = int(height / zoom)
+    left = (width - crop_w) // 2
+    top = (height - crop_h) // 2
+    return image.crop((left, top, left + crop_w, top + crop_h))
 
 
 def main() -> int:
@@ -63,6 +88,9 @@ def main() -> int:
     parser.add_argument("source", help="Path to the supplied portrait (e.g. ThorfinnVinlandArc2.webp)")
     parser.add_argument("--crop-top-fraction", type=float, default=0.22,
                         help="0=top of portrait, 1=bottom (default 0.22 keeps the face)")
+    parser.add_argument("--zoom", type=float, default=1.06,
+                        help="Zoom in by cropping this factor from every edge "
+                             "(v0.9: 1.06 removes the dark edge stripes; 1.0 = no zoom)")
     parser.add_argument("--root", default=".", help="Repository root (default: current directory)")
     args = parser.parse_args()
 
@@ -75,12 +103,12 @@ def main() -> int:
     res = root / "app" / "src" / "main" / "res"
 
     image = Image.open(source).convert("RGB")
-    square = square_crop(image, args.crop_top_fraction)
+    square = square_crop(image, args.crop_top_fraction, zoom=args.zoom)
 
-    # Dashboard / About portrait (nodpi, capped width, aspect preserved)
+    # Dashboard / About portrait (nodpi, capped width, aspect preserved, zoomed)
     dashboard_dir = res / "drawable-nodpi"
     dashboard_dir.mkdir(parents=True, exist_ok=True)
-    portrait = image.copy()
+    portrait = zoom_crop(image, args.zoom)
     if portrait.width > 900:
         portrait = portrait.resize((900, int(portrait.height * 900 / portrait.width)), Image.LANCZOS)
     portrait.save(dashboard_dir / "soho_logo.webp", "WEBP", quality=88)

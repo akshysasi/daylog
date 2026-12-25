@@ -108,11 +108,12 @@ fun JournalDetailScreen(viewModel: DaylogViewModel, date: String, onBack: () -> 
                                 date, editedText,
                                 com.akshysasi.daylog.data.Mood.fromName(editedMoodName),
                                 emotionalScore = editedScoreValue.takeIf { it > 0 },
-                                feedbackMessage = "Saved successfully"
-                            )
-                            editedText = ""
-                            editedMoodName = null
-                            editedScoreValue = 0
+                                feedbackMessage = "Diary entry saved."
+                            ) {
+                                editedText = ""
+                                editedMoodName = null
+                                editedScoreValue = 0
+                            }
                         },
                         enabled = editedText.isNotBlank()
                     )

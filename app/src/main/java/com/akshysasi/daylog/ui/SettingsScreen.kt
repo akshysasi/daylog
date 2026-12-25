@@ -246,7 +246,7 @@ fun SettingsScreen(viewModel: DaylogViewModel, onOpenDataManagement: () -> Unit 
                     painter = painterResource(R.drawable.soho_logo),
                     contentDescription = "SOHO logo",
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(76.dp).clip(RoundedCornerShape(18.dp))
+                    modifier = Modifier.size(76.dp).clip(CircleShape)
                 )
             }
             Spacer(Modifier.height(14.dp))
@@ -261,7 +261,7 @@ fun SettingsScreen(viewModel: DaylogViewModel, onOpenDataManagement: () -> Unit 
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Version", color = colors.muted, fontSize = 14.sp)
-                Text("0.8", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("0.9", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         Spacer(Modifier.height(32.dp))

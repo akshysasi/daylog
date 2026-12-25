@@ -107,7 +107,7 @@ fun DashboardScreen(
                     painter = painterResource(R.drawable.soho_logo),
                     contentDescription = "SOHO logo",
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
+                    modifier = Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
                 )
                 Spacer(Modifier.padding(horizontal = 6.dp))
                 Text("SOHO", color = colors.accent, fontSize = 15.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
