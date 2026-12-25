@@ -232,3 +232,35 @@ Perhaps that's what Reflections is really about — giving myself the space to t
 - Backdated Gratitude: the Gratitude screen gained "Add Past Gratitude" with the same picker; a missing date opens a dedicated past-gratitude editor reusing the exact three-row interface (fixed "I am grateful for" prefix, add/remove rows min 1 max 10, independent emotional score), and an existing date shows the open-existing dialog instead of a blank editor. No schema change was needed — diary and gratitude were already date-keyed, so there is no migration and no backup format change (v1-v6 all still restore; backdated rows are ordinary rows in every system). Gratitude Impact continues to pair strictly by journal date and to exclude/report out-of-order pairs; creation timestamps are never substituted for journal dates.
 - Logo refinement: edge analysis showed the source has no solid black border (dark-pixel fractions at the outermost rows are 0-12%, artwork texture), so the visible stripes came from the dashboard tile's dark hairline border and rounded-corner reveal over the pale artwork. tools/make_soho_assets.py gained an even-margin --zoom crop (default 1.06, ~6% from every edge, proportions preserved) applied to the portrait and the launcher squares; all assets were regenerated from assets/thorfinn.webp (source file untouched, verified by timestamp/size), and the dashboard/About logo tiles are now borderless circles so no dark frame can outline the artwork. Adaptive foregrounds keep the safe-zone padding on the near-black background.
 - Verification: 126 unit tests pass (new BackdatedEntriesTest: past-date diary isolation and duplicate-by-key behaviour, past gratitude coexistence, backdated same-date impact pairing including out-of-order and missing-score cases, zoomed-asset existence/references) and assembleDebug succeeds. On the API 37 emulator v0.9 installed over v0.8 data (versionName 0.9 confirmed; the app itself was never uninstalled or cleared), but the recurring System UI ANR dialog blocked the visual tap-through again — the past-date picker, duplicate dialogs, gratitude past editor, and on-launcher icon appearance still want a manual pass on a physical device.
+# 25 December 2026 — SOHO v0.9
+
+Today marked another milestone in SOHO's development. We successfully completed v0.9, introducing two important improvements.
+
+## Today's Progress
+
+- Added backdated Diary entries with calendar-based date selection.
+- Added backdated Gratitude entries while preserving the existing three-row interface.
+- Implemented duplicate-entry protection to prevent accidental overwrites.
+- Integrated past entries with Journal history, calendar, search and Insights.
+- Ensured Gratitude Impact calculations use the actual journal dates.
+- Refined the Thorfinn logo with a 6% zoom crop.
+- Removed visible borders around the dashboard and About logos.
+- Preserved existing database and backup compatibility.
+- Passed all 126 unit tests.
+- Successfully built SOHO v0.9 (approximately 23.7 MB).
+
+## Remaining Work
+
+Physical-device testing is still required because the emulator's recurring System UI ANR prevented complete visual verification.
+
+Testing is needed for backdated entry creation, duplicate handling, Gratitude editing, Insights calculations and the refined logo.
+
+## Reflection
+
+A personal journal should not be restricted by the day it is written. Sometimes memories return later, and sometimes thoughts only make sense after time has passed.
+
+SOHO is gradually becoming more than a journaling application. It is becoming a personal space to preserve experiences, understand thoughts and observe personal growth.
+
+**Today's Reminder:** I don't have to remember everything at the right time. I just need a place where I can return to it.
+
+---
